@@ -6,18 +6,18 @@ namespace GigGate.Api.Tests;
 
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder().WithImage("postgres:17-alpine").Build();
 
     public string ConnectionString => _pg.GetConnectionString();
 
-    public async ValueTask InitializeAsync()
+    public async Task InitializeAsync()
     {
         await _pg.StartAsync();
         await using var db = CreateDb();
         await db.Database.EnsureCreatedAsync(); // TODO: switch to Migrate() once migrations exist
     }
 
-    public async ValueTask DisposeAsync() => await _pg.DisposeAsync();
+    public async Task DisposeAsync() => await _pg.DisposeAsync();
 
     /// <summary>A fresh context per call: each parallel request gets its own connection, like real HTTP requests.</summary>
     public GigGateDb CreateDb() =>
