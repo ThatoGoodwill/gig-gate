@@ -8,6 +8,10 @@ public sealed class GigGateDb(DbContextOptions<GigGateDb> options) : DbContext(o
     public DbSet<Event> Events => Set<Event>();
     public DbSet<TicketTier> TicketTiers => Set<TicketTier>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
+    public DbSet<Ticket> Tickets => Set<Ticket>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -30,6 +34,29 @@ public sealed class GigGateDb(DbContextOptions<GigGateDb> options) : DbContext(o
         {
             r.HasKey(x => x.Id);
             r.HasIndex(x => new { x.Status, x.ExpiresAt }); // expiry worker scan
+        });
+
+        b.Entity<WebhookEvent>(w =>
+        {
+            w.HasKey(x => x.Id);
+            w.Property(x => x.Id).HasMaxLength(200);
+        });
+
+        b.Entity<Payment>(p =>
+        {
+            p.HasKey(x => x.Id);
+            p.HasIndex(x => x.ProviderReference).IsUnique();
+            // FR-036: the database allows at most one accepted payment per reservation.
+            p.HasIndex(x => x.ReservationId).IsUnique().HasFilter("\"Status\" = 0");
+        });
+
+        b.Entity<Refund>(r => r.HasKey(x => x.Id));
+
+        b.Entity<Ticket>(t =>
+        {
+            t.HasKey(x => x.Id);
+            t.HasIndex(x => x.EventId);
+            t.HasIndex(x => x.ReservationId);
         });
     }
 }
