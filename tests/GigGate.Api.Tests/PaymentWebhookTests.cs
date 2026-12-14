@@ -5,8 +5,12 @@ using Microsoft.EntityFrameworkCore;
 namespace GigGate.Api.Tests;
 
 [Collection("postgres")]
-public sealed class PaymentWebhookTests(PostgresFixture pg)
+public sealed class PaymentWebhookTests(PostgresFixture pg) : IAsyncLifetime
 {
+    // Every test starts from empty tables, so tests cannot see each other's leftovers.
+    public Task InitializeAsync() => pg.ResetAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private static DateTimeOffset Now => Seed.Now;
 
     // AC-002: the same webhook delivered three times (here, at the same moment) records one payment.

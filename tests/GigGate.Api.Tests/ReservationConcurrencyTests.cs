@@ -5,8 +5,12 @@ using Microsoft.EntityFrameworkCore;
 namespace GigGate.Api.Tests;
 
 [Collection("postgres")]
-public sealed class ReservationConcurrencyTests(PostgresFixture pg)
+public sealed class ReservationConcurrencyTests(PostgresFixture pg) : IAsyncLifetime
 {
+    // Every test starts from empty tables, so tests cannot see each other's leftovers.
+    public Task InitializeAsync() => pg.ResetAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private static readonly DateTimeOffset Now = new(2026, 12, 20, 10, 0, 0, TimeSpan.Zero);
 
     private async Task<(Guid eventId, Guid tierId)> SeedAsync(int capacity, int alreadySold)

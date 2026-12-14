@@ -5,8 +5,12 @@ using Microsoft.EntityFrameworkCore;
 namespace GigGate.Api.Tests;
 
 [Collection("postgres")]
-public sealed class ScanTests(PostgresFixture pg)
+public sealed class ScanTests(PostgresFixture pg) : IAsyncLifetime
 {
+    // Every test starts from empty tables, so tests cannot see each other's leftovers.
+    public Task InitializeAsync() => pg.ResetAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private static readonly QrTicketSigner Signer = new(new QrSecret(Seed.QrSecretValue));
 
     private async Task<(Guid eventId, Guid ticketId, string qr)> IssuedTicketAsync()

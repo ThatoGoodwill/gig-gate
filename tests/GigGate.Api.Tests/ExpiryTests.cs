@@ -4,8 +4,12 @@ using Microsoft.EntityFrameworkCore;
 namespace GigGate.Api.Tests;
 
 [Collection("postgres")]
-public sealed class ExpiryTests(PostgresFixture pg)
+public sealed class ExpiryTests(PostgresFixture pg) : IAsyncLifetime
 {
+    // Every test starts from empty tables, so tests cannot see each other's leftovers.
+    public Task InitializeAsync() => pg.ResetAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
+
     private static DateTimeOffset Now => Seed.Now;
 
     // UC-010 A2: several workers sweeping at once must release each hold exactly once.
