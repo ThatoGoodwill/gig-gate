@@ -48,7 +48,7 @@ public sealed class CustomerTicketService(GigGateDb db, QrTicketSigner signer)
             row.Venue,
             row.TierName,
             row.PriceCents,
-            row.OrderAmountCents,
+            row.AmountCents,
             "ZAR",
             row.Status.ToString().ToLowerInvariant(),
             signer.Sign(row.Id, row.EventId))).ToList();
