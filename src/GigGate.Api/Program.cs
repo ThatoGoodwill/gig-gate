@@ -34,9 +34,15 @@ builder.Services.AddScoped<EventAccess>();
 builder.Services.AddScoped<EventService>();
 builder.Services.AddScoped<DiscoveryService>();
 builder.Services.AddScoped<ReservationService>();
+builder.Services.AddScoped<CheckoutService>();
 builder.Services.AddScoped<PaymentWebhookService>();
 builder.Services.AddScoped<ExpiryService>();
 builder.Services.AddScoped<ScanService>();
+builder.Services.AddHttpClient("payments", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["PaymentProvider:BaseUrl"] ?? "http://localhost:8081");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 builder.Services.AddHostedService<ExpiryWorker>();
 
 builder.Services
@@ -80,6 +86,7 @@ app.MapGet("/api/v1/health", () => Results.Ok(new { status = "ok" }));
 app.MapAuth();
 app.MapEvents();
 app.MapReservations();
+app.MapCheckout();
 app.MapScanning();
 
 app.MapPost("/api/v1/webhooks/payments", async (
