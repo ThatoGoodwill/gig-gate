@@ -16,6 +16,29 @@ public sealed class Event
     // Denormalised counters. Only ever changed by conditional UPDATE statements (see ADR 0001).
     public int Sold { get; set; }
     public int Held { get; set; }
+
+    /// <summary>Sum of all tier allocations. Raised by a conditional UPDATE so tiers can never exceed capacity (FR-012).</summary>
+    public int Allocated { get; set; }
+}
+
+/// <summary>Roles belong to an event, not to a user: one person can organise Event A and scan doors at Event B.</summary>
+public enum EventRole { Organiser = 0, DoorStaff = 1 }
+
+public sealed class User
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Email { get; set; } = "";          // stored trimmed and lower-case
+    public string DisplayName { get; set; } = "";
+    public string PasswordHash { get; set; } = "";   // never the password itself (NFR-006)
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class EventMember
+{
+    public Guid EventId { get; set; }
+    public Guid UserId { get; set; }
+    public EventRole Role { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }
 
 public sealed class TicketTier
