@@ -8,8 +8,11 @@ public sealed class PaymentStore
 {
     private readonly ConcurrentDictionary<string, PaymentRecord> _payments = new();
 
+    private readonly ConcurrentDictionary<string, string> _idempotency = new(StringComparer.Ordinal);
     public void Save(PaymentRecord record) => _payments[record.ProviderReference] = record;
     public PaymentRecord? Find(string reference) => _payments.GetValueOrDefault(reference);
+    public string? FindByIdempotencyKey(string key) => _idempotency.GetValueOrDefault(key);
+    public void SaveIdempotencyKey(string key, string reference) => _idempotency[key] = reference;
 }
 
 /// <summary>
@@ -25,6 +28,7 @@ public sealed class WebhookDispatcher(
     ILogger<WebhookDispatcher> log)
 {
     private const int MaxAttempts = 4;
+    private readonly object _acceptLock = new();
 
     /// <summary>Event ids are derived from the payment, so every duplicate carries the same id (as real providers do).</summary>
     public static IReadOnlyList<WebhookBody> Plan(string reference, CreatePaymentRequest req, bool outOfOrder)
@@ -41,8 +45,15 @@ public sealed class WebhookDispatcher(
             : [Event("payment.succeeded")];
     }
 
-    public string Accept(CreatePaymentRequest req)
+    public string Accept(CreatePaymentRequest req, string? idempotencyKey)
     {
+        // The mock provider keeps the reservation's first payment reference stable across client retries.
+        lock (_acceptLock)
+        {
+            if (!string.IsNullOrWhiteSpace(idempotencyKey)
+                && store.FindByIdempotencyKey(idempotencyKey) is { } existing)
+                return existing;
+
         var reference = "pay_" + Guid.NewGuid().ToString("N")[..16];
         var delayMs = req.DelayMs ?? options.DefaultDelayMs;
         var duplicates = req.Duplicates ?? options.DefaultDuplicates;
@@ -50,11 +61,13 @@ public sealed class WebhookDispatcher(
         var declined = string.Equals(req.Outcome, "decline", StringComparison.OrdinalIgnoreCase);
 
         store.Save(new PaymentRecord(reference, req.ReservationId, req.AmountCents, "pending"));
+        if (!string.IsNullOrWhiteSpace(idempotencyKey)) store.SaveIdempotencyKey(idempotencyKey, reference);
         var events = Plan(reference, req, outOfOrder);
 
         // Fire and forget on purpose: the caller gets 202 immediately, the webhook follows later.
         _ = Task.Run(() => DeliverAsync(reference, declined, events, delayMs, duplicates, lifetime.ApplicationStopping));
         return reference;
+        }
     }
 
     private async Task DeliverAsync(
