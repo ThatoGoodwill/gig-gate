@@ -35,6 +35,7 @@ builder.Services.AddScoped<EventService>();
 builder.Services.AddScoped<DiscoveryService>();
 builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<CheckoutService>();
+builder.Services.AddScoped<CustomerTicketService>();
 builder.Services.AddScoped<PaymentWebhookService>();
 builder.Services.AddScoped<ExpiryService>();
 builder.Services.AddScoped<ScanService>();
@@ -87,6 +88,7 @@ app.MapAuth();
 app.MapEvents();
 app.MapReservations();
 app.MapCheckout();
+app.MapCustomerTickets();
 app.MapScanning();
 
 app.MapPost("/api/v1/webhooks/payments", async (
