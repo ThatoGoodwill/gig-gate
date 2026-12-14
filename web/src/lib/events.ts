@@ -1,5 +1,7 @@
 import "server-only";
 
+export { formatSouthAfricanDate } from "./dates";
+
 export type EventSummary = {
   id: string;
   name: string;
@@ -16,18 +18,12 @@ export async function getPublishedEvents(): Promise<EventSummary[]> {
       next: { revalidate: 30 },
       headers: { accept: "application/json" },
     });
+
     if (!response.ok) return [];
+
     return (await response.json()) as EventSummary[];
   } catch {
     // Keep the public landing page useful while the local API is not running.
     return [];
   }
-}
-
-export function formatSouthAfricanDate(value: string): string {
-  return new Intl.DateTimeFormat("en-ZA", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Africa/Johannesburg",
-  }).format(new Date(value));
 }
