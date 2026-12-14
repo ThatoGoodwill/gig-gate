@@ -52,7 +52,8 @@ public sealed class CustomerTicketTests(PostgresFixture pg) : IAsyncLifetime
             Assert.Equal("Amapiano Sunday", ticket.EventName);
             Assert.Equal("Community Hall", ticket.Venue);
             Assert.Equal("General", ticket.TierName);
-            Assert.Equal(Seed.PriceCents * 2, ticket.AmountCents);
+            Assert.Equal(Seed.PriceCents, ticket.PriceCents);
+            Assert.Equal(Seed.PriceCents * 2, ticket.OrderAmountCents);
             Assert.Equal("ZAR", ticket.Currency);
             Assert.Equal("issued", ticket.Status);
             Assert.True(signer.TryVerify(ticket.QrPayload, out var ticketId, out var qrEventId));
