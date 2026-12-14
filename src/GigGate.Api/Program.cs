@@ -79,6 +79,8 @@ app.UseAuthorization();
 app.MapGet("/api/v1/health", () => Results.Ok(new { status = "ok" }));
 app.MapAuth();
 app.MapEvents();
+app.MapReservations();
+app.MapScanning();
 
 app.MapPost("/api/v1/webhooks/payments", async (
     HttpContext http, PaymentWebhookService webhooks, TimeProvider clock, CancellationToken ct) =>
