@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GigGate.Api/GigGate.Api.csproj" />
+    <Project Path="src/GigGate.MockPayments/GigGate.MockPayments.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GigGate.Api.Tests/GigGate.Api.Tests.csproj" />
+  </Folder>
+</Solution>
