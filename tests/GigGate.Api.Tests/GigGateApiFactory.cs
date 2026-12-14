@@ -1,4 +1,5 @@
 using GigGate.Api.Application;
+using GigGate.Api.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.Hosting;
 namespace GigGate.Api.Tests;
 
 /// <summary>Runs the real API in-process against the Testcontainers database, with the same pipeline as production.</summary>
-public sealed class GigGateApiFactory : WebApplicationFactory<Program>
+public sealed class GigGateApiFactory : WebApplicationFactory<ApiAssemblyMarker>
 {
     public const string JwtSecret = "test-only-jwt-secret-at-least-32-bytes-long!";
 
