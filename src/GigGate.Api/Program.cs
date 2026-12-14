@@ -6,6 +6,7 @@ using GigGate.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -62,6 +63,7 @@ builder.Services
         };
     });
 builder.Services.AddAuthorization();
+builder.Services.AddOpenApi();
 
 // Every error, including bare 401/403/404 and unhandled exceptions, becomes application/problem+json with the correlation id.
 builder.Services.AddProblemDetails(options =>
@@ -109,6 +111,10 @@ app.MapPost("/api/v1/webhooks/payments", async (
         _ => Results.Ok(new { status = result.Status.ToString().ToLowerInvariant(), outcome = result.Outcome }),
     };
 });
+
+// OpenAPI is served as JSON; Scalar provides the interactive API reference.
+app.MapOpenApi();
+app.MapScalarApiReference();
 
 app.Run();
 
