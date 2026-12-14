@@ -11,7 +11,8 @@ public sealed record CustomerTicketView(
     string EventName,
     string Venue,
     string TierName,
-    long AmountCents,
+    long PriceCents,
+    long OrderAmountCents,
     string Currency,
     string Status,
     string QrPayload);
@@ -35,6 +36,7 @@ public sealed class CustomerTicketService(GigGateDb db, QrTicketSigner signer)
                 ev.Name,
                 ev.Venue,
                 TierName = tier.Name,
+                tier.PriceCents,
                 reservation.AmountCents,
                 ticket.Status,
             }).ToListAsync(ct);
@@ -45,7 +47,8 @@ public sealed class CustomerTicketService(GigGateDb db, QrTicketSigner signer)
             row.Name,
             row.Venue,
             row.TierName,
-            row.AmountCents,
+            row.PriceCents,
+            row.OrderAmountCents,
             "ZAR",
             row.Status.ToString().ToLowerInvariant(),
             signer.Sign(row.Id, row.EventId))).ToList();
