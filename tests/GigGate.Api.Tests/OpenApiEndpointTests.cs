@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace GigGate.Api.Tests;
 
@@ -61,5 +62,45 @@ public sealed class OpenApiEndpointTests(PostgresFixture pg) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("Scalar", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Committed_OpenApi_document_matches_the_generated_document()
+    {
+        using var client = _factory.CreateClient();
+        using var response = await client.GetAsync("/openapi/v1.json");
+
+        response.EnsureSuccessStatusCode();
+
+        var generatedJson = await response.Content.ReadAsStringAsync();
+
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null &&
+               !File.Exists(Path.Combine(directory.FullName, "openapi", "v1.json")))
+        {
+            directory = directory.Parent;
+        }
+
+        Assert.NotNull(directory);
+
+        var committedPath = Path.Combine(
+            directory.FullName, "openapi", "v1.json");
+
+        var committedJson = await File.ReadAllTextAsync(committedPath);
+
+        var generated = JsonNode.Parse(generatedJson);
+        var committed = JsonNode.Parse(committedJson);
+
+        Assert.NotNull(generated);
+        Assert.NotNull(committed);
+
+        // Server URLs differ between local runs and the test host.
+        generated["servers"] = null;
+        committed["servers"] = null;
+
+        Assert.True(
+            JsonNode.DeepEquals(committed, generated),
+            "The committed OpenAPI document is outdated. Regenerate openapi/v1.json.");
     }
 }
