@@ -63,3 +63,14 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build API, mock provider and web images
+        run: docker compose build api mock-payments web
