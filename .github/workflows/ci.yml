@@ -64,6 +64,12 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser smoke tests
+        run: npm run test:e2e
+
   containers:
     runs-on: ubuntu-latest
     steps:
