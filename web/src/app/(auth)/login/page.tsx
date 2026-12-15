@@ -7,14 +7,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const params = await searchParams;
+  const redirectTo = params.next?.startsWith("/") && !params.next.startsWith("//") ? params.next : "/tickets";
   return (
     <main className="auth-shell">
       <Link href="/" className="brand"><span className="brand-mark">G</span> GigGate</Link>
       <section className="auth-card">
         <h1>Welcome back</h1>
         <p>Sign in to manage your bookings and tickets.</p>
-        <LoginForm />
+        <LoginForm redirectTo={redirectTo} />
       </section>
     </main>
   );

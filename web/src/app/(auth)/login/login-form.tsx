@@ -13,7 +13,7 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-export function LoginForm() {
+export function LoginForm({ redirectTo }: { redirectTo: string }) {
   const router = useRouter();
   const [serverError, setServerError] = useState("");
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<Values>({
@@ -33,7 +33,7 @@ export function LoginForm() {
       setServerError(problem?.detail ?? problem?.title ?? "Sign-in failed. Check your details and try again.");
       return;
     }
-    router.replace("/tickets");
+    router.replace(redirectTo);
     router.refresh();
   }
 

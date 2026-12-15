@@ -14,7 +14,7 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-export function RegisterForm() {
+export function RegisterForm({ redirectTo }: { redirectTo: string }) {
   const router = useRouter();
   const [serverError, setServerError] = useState("");
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<Values>({
@@ -34,7 +34,7 @@ export function RegisterForm() {
       setServerError(problem?.detail ?? problem?.title ?? "Account creation failed. Check your details and try again.");
       return;
     }
-    router.replace("/tickets");
+    router.replace(redirectTo);
     router.refresh();
   }
 

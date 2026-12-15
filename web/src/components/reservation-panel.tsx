@@ -75,7 +75,7 @@ export function ReservationPanel({ eventId, tiers, salesOpen, isSignedIn }: Prop
       {!isSignedIn ? (
         <>
           <p>Sign in or create an account to reserve tickets.</p>
-          <Link className="primary-button button-link" href="/login">Sign in to continue</Link>
+          <Link className="primary-button button-link" href={`/login?next=/events/${eventId}`}>Sign in to continue</Link>
         </>
       ) : hold ? (
         <div className="hold-confirmation">
