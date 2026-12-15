@@ -1,0 +1,74 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: giggate
+      POSTGRES_USER: giggate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-giggate-local-password}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U giggate -d giggate"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - giggate-postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  mock-payments:
+    build:
+      context: .
+      dockerfile: src/GigGate.MockPayments/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8081
+      Webhook__Url: http://api:8080/api/v1/webhooks/payments
+      Webhook__Secret: ${WEBHOOK_SECRET:-giggate-local-webhook-secret}
+      Mock__DefaultDelayMs: "1000"
+      Mock__DefaultDuplicates: "0"
+      Mock__DefaultOutOfOrder: "false"
+    ports:
+      - "8081:8081"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: src/GigGate.Api/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=giggate;Username=giggate;Password=${POSTGRES_PASSWORD:-giggate-local-password}"
+      Jwt__Secret: ${JWT_SECRET:-giggate-local-jwt-secret-at-least-32-bytes-long}
+      GigGate__WebhookSecret: ${WEBHOOK_SECRET:-giggate-local-webhook-secret}
+      GigGate__QrSecret: ${QR_SECRET:-giggate-local-qr-secret}
+      PaymentProvider__BaseUrl: http://mock-payments:8081
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "dotnet", "GigGate.Api.dll"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+      GIGGATE_API_URL: http://api:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  giggate-postgres:
