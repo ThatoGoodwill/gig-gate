@@ -30,17 +30,17 @@ export default async function TicketsPage() {
   if (!token) redirect("/login?next=/tickets");
 
   const apiUrl = process.env.GIGGATE_API_URL ?? "http://localhost:8080";
-  let tickets: Ticket[] = [];
+  let upstream: Response | null = null;
   try {
-    const response = await fetch(new URL("/api/v1/me/tickets", apiUrl), {
+    upstream = await fetch(new URL("/api/v1/me/tickets", apiUrl), {
       headers: { authorization: `Bearer ${token}`, accept: "application/json" },
       cache: "no-store",
     });
-    if (response.status === 401) redirect("/login?next=/tickets");
-    if (response.ok) tickets = await response.json() as Ticket[];
   } catch {
-    tickets = [];
+    upstream = null;
   }
+  if (upstream?.status === 401) redirect("/login?next=/tickets");
+  const tickets: Ticket[] = upstream?.ok ? await upstream.json() as Ticket[] : [];
 
   return (
     <>
