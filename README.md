@@ -97,7 +97,7 @@ npm run build
 npm run dev
 ```
 
-The frontend includes public event discovery and detail pages, registration and sign-in, a ten-minute reservation and mock-checkout flow, a customer ticket wallet, and an organiser dashboard for event creation, ticket-tier setup and publishing. The door-staff scanning API is implemented and tested; its web interface remains follow-up work. The frontend reads the server-side API origin from `GIGGATE_API_URL`. Copy `web/.env.example` to `web/.env.local` for local development. Do not place server secrets in `NEXT_PUBLIC_*` variables.
+The frontend includes public event discovery and detail pages, registration and sign-in, a ten-minute reservation and mock-checkout flow, a customer ticket wallet, an organiser dashboard for event creation, ticket-tier setup and publishing, and an event-scoped door-staff screen that accepts a scanned or pasted signed QR payload. The door screen currently uses keyboard-wedge/manual input; camera-based QR capture remains follow-up work. The frontend reads the server-side API origin from `GIGGATE_API_URL`. Copy `web/.env.example` to `web/.env.local` for local development. Do not place server secrets in `NEXT_PUBLIC_*` variables.
 
 ## API overview
 
