@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { api } from "@/api/client";
@@ -14,6 +15,26 @@ type EventDetail = {
   salesOpen: boolean;
   tiers: { id: string; name: string; priceCents: number; available: number }[];
 };
+
+export async function generateMetadata({ params }: { params: Promise<{ eventId: string }> }): Promise<Metadata> {
+  const { eventId } = await params;
+  const { data, error } = await api.GET("/api/v1/events/{eventId}", {
+    params: { path: { eventId } },
+  });
+  if (error || !data) return { title: "Event not found | GigGate", robots: { index: false, follow: false } };
+
+  const event = data as unknown as EventDetail;
+  return {
+    title: `${event.name} | GigGate`,
+    description: event.description,
+    openGraph: {
+      title: event.name,
+      description: event.description,
+      siteName: "GigGate",
+      type: "website",
+    },
+  };
+}
 
 const date = (value: string) => new Date(value).toLocaleString("en-ZA", {
   dateStyle: "medium",
