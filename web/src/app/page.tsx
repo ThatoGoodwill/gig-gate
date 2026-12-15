@@ -15,6 +15,7 @@ export default async function HomePage() {
         <nav className="nav" aria-label="Main navigation">
           <Link href="#events">Explore events</Link>
           <Link href="/organiser">Organise</Link>
+          <Link href="/door">Door staff</Link>
           <Link href="/tickets">My Tickets</Link>
           <Link href="/login">Sign in</Link>
           <Link href="/register" className="nav-cta">Get started</Link>

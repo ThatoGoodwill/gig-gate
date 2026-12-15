@@ -39,7 +39,7 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
     <>
       <header className="shell topbar">
         <Link href="/" className="brand"><span className="brand-mark">G</span><span>GigGate</span></Link>
-        <nav className="nav"><Link href="/">Explore events</Link><Link href="/organiser">Organise</Link><Link href="/tickets">My Tickets</Link></nav>
+        <nav className="nav"><Link href="/">Explore events</Link><Link href="/organiser">Organise</Link><Link href="/door">Door staff</Link><Link href="/tickets">My Tickets</Link></nav>
       </header>
       <main className="shell event-detail">
         <Link href="/" className="back-link">← All events</Link>
