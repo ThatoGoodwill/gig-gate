@@ -1,5 +1,7 @@
 import "server-only";
 
+import { api } from "@/api/client";
+
 export { formatSouthAfricanDate } from "./dates";
 
 export type EventSummary = {
@@ -10,18 +12,14 @@ export type EventSummary = {
   salesEnd: string;
 };
 
-const apiUrl = process.env.GIGGATE_API_URL ?? "http://localhost:8080";
-
 export async function getPublishedEvents(): Promise<EventSummary[]> {
   try {
-    const response = await fetch(new URL("/api/v1/events", apiUrl), {
-      next: { revalidate: 30 },
-      headers: { accept: "application/json" },
-    });
+    const { data, error } = await api.GET("/api/v1/events");
+    if (error || !data) return [];
 
-    if (!response.ok) return [];
-
-    return (await response.json()) as EventSummary[];
+    // The current OpenAPI document describes response status codes but does not
+    // yet include response schemas. Keep the API DTO shape explicit at this boundary.
+    return data as EventSummary[];
   } catch {
     // Keep the public landing page useful while the local API is not running.
     return [];
