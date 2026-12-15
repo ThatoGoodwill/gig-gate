@@ -43,7 +43,7 @@ export function DoorScanner({ events }: Props) {
   return (
     <section className="scanner-panel">
       <h2>Verify a ticket</h2>
-      <p>Choose the event, then scan or paste the ticket's signed code. Admission is recorded once, even if two scanners submit it together.</p>
+      <p>Choose the event, then scan or paste the signed ticket code. Admission is recorded once, even if two scanners submit it together.</p>
       <form className="scanner-form" onSubmit={scan}>
         <label className="form-field">Event
           <select value={eventId} onChange={(event) => setEventId(event.target.value)}>
