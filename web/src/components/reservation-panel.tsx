@@ -37,7 +37,6 @@ export function ReservationPanel({ eventId, tiers, salesOpen, isSignedIn }: Prop
     onSuccess: (reservation) => {
       setHold(reservation);
       setProviderReference("");
-      checkoutMutation.reset();
     },
   });
 
@@ -59,6 +58,7 @@ export function ReservationPanel({ eventId, tiers, salesOpen, isSignedIn }: Prop
 
   function reserve(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    checkoutMutation.reset();
     reserveMutation.mutate({ eventId, tierId, quantity });
   }
 
