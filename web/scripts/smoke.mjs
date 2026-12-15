@@ -4,7 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
 const baseUrl = "http://127.0.0.1:3000";
-const server = spawn("npm", ["run", "start", "--", "--hostname", "127.0.0.1"], {
+const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1"], {
   env: { ...process.env, PORT: "3000", NEXT_TELEMETRY_DISABLED: "1" },
   stdio: "ignore",
 });
