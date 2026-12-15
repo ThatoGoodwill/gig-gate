@@ -21,6 +21,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=dependencies /app/web/node_modules ./node_modules
 COPY --from=build /app/web/.next ./.next
 COPY --from=build /app/web/package.json ./package.json
+COPY --from=build /app/web/next.config.ts ./next.config.ts
 COPY --from=build /app/web/public ./public
 EXPOSE 3000
 CMD ["npm", "start"]
