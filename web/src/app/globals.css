@@ -122,3 +122,22 @@ button, input { font: inherit; }
   .event-facts, .ticket-facts { grid-template-columns: 1fr; }
   .ticket-heading { flex-direction: column; }
 }
+
+.organiser-page { padding-block: 42px 80px; }
+.organiser-page .section-head h1 { margin: 0; font-size: 2.1rem; letter-spacing: -.05em; }
+.organiser-layout { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr); gap: 22px; align-items: start; }
+.organiser-create, .organiser-event-card { padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.organiser-create h2, .organiser-events h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.organiser-create > p { margin: 0 0 20px; color: var(--muted); font-size: .85rem; line-height: 1.55; }
+.organiser-form { display: grid; gap: 14px; }
+.organiser-form textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #101014; color: var(--foreground); font: inherit; }
+.organiser-events { display: grid; gap: 14px; }
+.organiser-event-list { display: grid; gap: 14px; }
+.organiser-event-heading { display: flex; justify-content: space-between; gap: 16px; align-items: start; }
+.organiser-event-heading h3 { margin: 10px 0 4px; font-size: 1.05rem; }
+.organiser-event-heading p { margin: 0; color: var(--muted); font-size: .78rem; }
+.tier-create-form { display: grid; grid-template-columns: 1.2fr .8fr .7fr auto; gap: 10px; align-items: end; margin: 20px 0 14px; }
+.tier-create-form .form-field { font-size: .78rem; }
+.tier-create-form input { min-width: 0; min-height: 40px; }
+@media (max-width: 850px) { .organiser-layout { grid-template-columns: 1fr; } }
+@media (max-width: 580px) { .tier-create-form { grid-template-columns: 1fr 1fr; } }
