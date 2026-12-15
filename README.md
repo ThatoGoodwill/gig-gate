@@ -119,7 +119,7 @@ All application routes are prefixed with `/api/v1`.
 | GET | `/me/tickets` | Signed in | List the current user's issued tickets |
 | POST | `/events/{eventId}/scan` | Assigned door staff | Verify and admit a signed QR ticket |
 | POST | `/webhooks/payments` | Signed provider signature | Process a payment webhook |
-| GET | `/health` | Public | API health |
+| GET | `/api/v1/health` | Public | API health |
 
 Errors use `application/problem+json` and include a `correlationId`. Reservation amounts and payment amounts are integer ZAR cents. The payment webhook signature is sent in `X-GigGate-Signature`.
 
