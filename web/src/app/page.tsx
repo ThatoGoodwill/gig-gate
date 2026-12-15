@@ -67,7 +67,7 @@ export default async function HomePage() {
               <h2 id="events-heading">Your next story starts <span>here.</span></h2>
               <p>Find something worth stepping out for.</p>
             </div>
-            <span className="event-count"><strong>{events.length.toString().padStart(2, "0")}</strong><span>EVENTS<br />LIVE NOW</span></span>
+            <span className="event-count"><strong>{events.length.toString().padStart(2, "0")}</strong><span>EVENTS<br />TO EXPLORE</span></span>
           </div>
 
           <div className="event-grid">
