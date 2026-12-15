@@ -80,3 +80,24 @@ jobs:
 
       - name: Build API, mock provider and web images
         run: docker compose build api mock-payments web
+
+      - name: Start the Compose stack
+        run: docker compose up -d
+
+      - name: Smoke test running services
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://localhost:8080/api/v1/health >/dev/null \
+              && curl --fail --silent http://localhost:8081/health >/dev/null \
+              && curl --fail --silent http://localhost:3000 >/dev/null; then
+              echo "API, mock payment provider and web are responding."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Stop Compose stack
+        if: always()
+        run: docker compose down --volumes
