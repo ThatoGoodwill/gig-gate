@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 type Tier = { id: string; name: string; priceCents: number; available: number };
@@ -12,62 +13,65 @@ const money = (cents: number) => new Intl.NumberFormat("en-ZA", {
   currency: "ZAR",
 }).format(cents / 100);
 
+async function readProblem(response: Response, fallback: string) {
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(body?.detail ?? body?.title ?? fallback);
+  return body;
+}
+
 export function ReservationPanel({ eventId, tiers, salesOpen, isSignedIn }: Props) {
   const [tierId, setTierId] = useState(tiers[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [hold, setHold] = useState<Hold | null>(null);
   const [providerReference, setProviderReference] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
 
-  async function reserve(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setBusy(true);
-    try {
+  const reserveMutation = useMutation({
+    mutationFn: async (request: { eventId: string; tierId: string; quantity: number }) => {
       const response = await fetch("/api/reservations", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ eventId, tierId, quantity }),
+        body: JSON.stringify(request),
       });
-      const body = await response.json();
-      if (!response.ok) {
-        setError(body.detail ?? body.title ?? "We could not reserve those tickets.");
-        return;
-      }
-      setHold(body as Hold);
+      return await readProblem(response, "We could not reserve those tickets.") as Hold;
+    },
+    onSuccess: (reservation) => {
+      setHold(reservation);
       setProviderReference("");
-    } catch {
-      setError("The reservation service could not be reached. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      checkoutMutation.reset();
+    },
+  });
 
-  async function checkout() {
-    if (!hold) return;
-    setError("");
-    setBusy(true);
-    try {
+  const checkoutMutation = useMutation({
+    mutationFn: async (reservationId: string) => {
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ reservationId: hold.reservationId }),
+        body: JSON.stringify({ reservationId }),
       });
-      const body = await response.json();
-      if (!response.ok) {
-        setError(body.detail ?? body.title ?? "Checkout could not be started.");
-        return;
-      }
-      setProviderReference(body.providerReference ?? "Payment accepted by the mock provider");
-    } catch {
-      setError("The payment service could not be reached. Your hold remains time-limited.");
-    } finally {
-      setBusy(false);
-    }
+      return await readProblem(response, "Checkout could not be started.") as { providerReference?: string };
+    },
+    onSuccess: (checkout) => setProviderReference(checkout.providerReference ?? "Payment accepted by the mock provider"),
+  });
+
+  const busy = reserveMutation.isPending || checkoutMutation.isPending;
+  const error = reserveMutation.error?.message ?? checkoutMutation.error?.message ?? "";
+  const selectedTier = tiers.find((tier) => tier.id === tierId);
+
+  function reserve(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    reserveMutation.mutate({ eventId, tierId, quantity });
   }
 
-  const selectedTier = tiers.find((tier) => tier.id === tierId);
+  function checkout() {
+    if (hold) checkoutMutation.mutate(hold.reservationId);
+  }
+
+  function chooseDifferentTickets() {
+    setHold(null);
+    setProviderReference("");
+    reserveMutation.reset();
+    checkoutMutation.reset();
+  }
 
   return (
     <aside className="reservation-panel">
@@ -84,7 +88,7 @@ export function ReservationPanel({ eventId, tiers, salesOpen, isSignedIn }: Prop
           <p>Your tickets are held until {new Date(hold.expiresAt).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg" })}.</p>
           {!providerReference ? (
             <button className="primary-button" type="button" onClick={checkout} disabled={busy}>
-              {busy ? "Starting checkout…" : "Continue to payment"}
+              {checkoutMutation.isPending ? "Starting checkout…" : "Continue to payment"}
             </button>
           ) : (
             <>
@@ -93,7 +97,7 @@ export function ReservationPanel({ eventId, tiers, salesOpen, isSignedIn }: Prop
               <p className="field-hint">The provider sends its signed payment notification asynchronously. Refresh My Tickets after a moment to see issued tickets.</p>
             </>
           )}
-          <button className="text-button" type="button" onClick={() => setHold(null)}>Choose different tickets</button>
+          <button className="text-button" type="button" onClick={chooseDifferentTickets}>Choose different tickets</button>
         </div>
       ) : (
         <form onSubmit={reserve} className="reservation-form">
@@ -115,7 +119,7 @@ export function ReservationPanel({ eventId, tiers, salesOpen, isSignedIn }: Prop
           {selectedTier && <p className="estimated-total">Estimated total <strong>{money(selectedTier.priceCents * quantity)}</strong></p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="primary-button" type="submit" disabled={busy || !salesOpen || !selectedTier || selectedTier.available < 1}>
-            {busy ? "Reserving…" : "Reserve for 10 minutes"}
+            {reserveMutation.isPending ? "Reserving…" : "Reserve for 10 minutes"}
           </button>
         </form>
       )}
