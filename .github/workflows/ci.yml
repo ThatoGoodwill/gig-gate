@@ -33,7 +33,8 @@ jobs:
           path: "**/results.trx"
 
   web:
-    runs-on: ubuntu-latest
+    # Playwright 1.58.2 supports Ubuntu 24.04; ubuntu-latest currently resolves to 26.04.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: web
