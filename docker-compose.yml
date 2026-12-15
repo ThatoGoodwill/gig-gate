@@ -14,24 +14,6 @@ services:
       - giggate-postgres:/var/lib/postgresql/data
     restart: unless-stopped
 
-  mock-payments:
-    build:
-      context: .
-      dockerfile: src/GigGate.MockPayments/Dockerfile
-    environment:
-      ASPNETCORE_URLS: http://+:8081
-      Webhook__Url: http://api:8080/api/v1/webhooks/payments
-      Webhook__Secret: ${WEBHOOK_SECRET:-giggate-local-webhook-secret}
-      Mock__DefaultDelayMs: "1000"
-      Mock__DefaultDuplicates: "0"
-      Mock__DefaultOutOfOrder: "false"
-    ports:
-      - "8081:8081"
-    depends_on:
-      api:
-        condition: service_started
-    restart: unless-stopped
-
   api:
     build:
       context: .
@@ -48,12 +30,24 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "dotnet", "GigGate.Api.dll"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
+    restart: unless-stopped
+
+  mock-payments:
+    build:
+      context: .
+      dockerfile: src/GigGate.MockPayments/Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8081
+      Webhook__Url: http://api:8080/api/v1/webhooks/payments
+      Webhook__Secret: ${WEBHOOK_SECRET:-giggate-local-webhook-secret}
+      Mock__DefaultDelayMs: "1000"
+      Mock__DefaultDuplicates: "0"
+      Mock__DefaultOutOfOrder: "false"
+    ports:
+      - "8081:8081"
+    depends_on:
+      api:
+        condition: service_started
     restart: unless-stopped
 
   web:
