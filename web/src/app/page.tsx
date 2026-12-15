@@ -2,6 +2,8 @@ import Link from "next/link";
 import { CalendarDays, MapPin, Ticket } from "lucide-react";
 import { formatSouthAfricanDate, getPublishedEvents } from "@/lib/events";
 
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
   const events = await getPublishedEvents();
 
