@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogoutButton } from "@/components/logout-button";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { OrganiserDashboard } from "@/components/organiser-dashboard";
@@ -29,7 +30,7 @@ export default async function OrganiserPage() {
     <>
       <header className="shell topbar">
         <Link href="/" className="brand"><span className="brand-mark">G</span><span>GigGate</span></Link>
-        <nav className="nav"><Link href="/">Explore events</Link><Link href="/tickets">My Tickets</Link></nav>
+        <nav className="nav"><Link href="/">Explore events</Link><Link href="/tickets">My Tickets</Link><LogoutButton /></nav>
       </header>
       <main className="shell organiser-page">
         <div className="section-head"><div><h1>Organiser dashboard</h1><p>Create, price and publish your events.</p></div></div>

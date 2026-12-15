@@ -56,6 +56,21 @@ export function OrganiserDashboard({ initialEvents }: Props) {
     } finally { setBusy(false); }
   }
 
+  async function assignStaff(eventId: string, form: FormData) {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch("/api/organiser/members", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ eventId, email: form.get("email"), role: form.get("role") }),
+      });
+      const body = response.status === 204 ? null : await response.json().catch(() => null);
+      if (!response.ok) { setError(body?.detail ?? body?.title ?? "Could not assign this account."); return; }
+      setMessage("Event role assigned. The account can now access the event's staff tools.");
+    } catch {
+      setError("The staff assignment service could not be reached.");
+    } finally { setBusy(false); }
+  }
+
   async function publish(eventId: string) {
     setBusy(true); setError(""); setMessage("");
     try {
@@ -109,6 +124,16 @@ export function OrganiserDashboard({ initialEvents }: Props) {
                     <button className="primary-button" type="button" disabled={busy} onClick={() => publish(event.eventId)}>Publish event</button>
                   </>
                 )}
+                <form action={(form) => assignStaff(event.eventId, form)} className="member-form">
+                  <label className="form-field">Assign staff account<input name="email" type="email" required placeholder="staff@example.com" /></label>
+                  <label className="form-field">Event role
+                    <select name="role" defaultValue="DoorStaff">
+                      <option value="DoorStaff">Door staff</option>
+                      <option value="Organiser">Organiser</option>
+                    </select>
+                  </label>
+                  <button className="secondary-button" type="submit" disabled={busy}>Assign role</button>
+                </form>
               </article>
             ))}
           </div>

@@ -150,3 +150,11 @@ button, input { font: inherit; }
 .scanner-form { display: grid; gap: 18px; margin-top: 22px; }
 .scanner-form textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: #101014; color: var(--foreground); font: inherit; resize: vertical; }
 .scan-success { padding: 12px; border: 1px solid #315c42; border-radius: 10px; background: #10251a; color: #a9e8bf; font-size: .88rem; }
+
+.nav-link-button { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.nav-link-button:hover { color: var(--foreground); }
+.nav-link-button:disabled { opacity: .6; cursor: wait; }
+.member-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.member-form .form-field { font-size: .78rem; }
+.member-form input, .member-form select { min-height: 40px; }
+@media (max-width: 580px) { .member-form { grid-template-columns: 1fr 1fr; } }

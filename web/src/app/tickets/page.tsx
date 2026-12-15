@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogoutButton } from "@/components/logout-button";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -46,7 +47,7 @@ export default async function TicketsPage() {
     <>
       <header className="shell topbar">
         <Link href="/" className="brand"><span className="brand-mark">G</span><span>GigGate</span></Link>
-        <nav className="nav"><Link href="/">Explore events</Link><Link href="/organiser">Organise</Link><Link href="/door">Door staff</Link></nav>
+        <nav className="nav"><Link href="/">Explore events</Link><Link href="/organiser">Organise</Link><Link href="/door">Door staff</Link><LogoutButton /></nav>
       </header>
       <main className="shell tickets-page">
         <div className="section-head">
