@@ -46,7 +46,7 @@ export default async function TicketsPage() {
     <>
       <header className="shell topbar">
         <Link href="/" className="brand"><span className="brand-mark">G</span><span>GigGate</span></Link>
-        <nav className="nav"><Link href="/">Explore events</Link></nav>
+        <nav className="nav"><Link href="/">Explore events</Link><Link href="/organiser">Organise</Link></nav>
       </header>
       <main className="shell tickets-page">
         <div className="section-head">
