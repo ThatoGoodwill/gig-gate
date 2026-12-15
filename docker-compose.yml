@@ -52,8 +52,8 @@ services:
 
   web:
     build:
-      context: ./web
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: web/Dockerfile
     environment:
       NODE_ENV: production
       GIGGATE_API_URL: http://api:8080
