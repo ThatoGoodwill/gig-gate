@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
+import { requestJson } from "@/lib/http";
 import { useState } from "react";
 
 type Tier = { id: string; name: string; priceCents: number; available: number };
@@ -13,12 +14,6 @@ const money = (cents: number) => new Intl.NumberFormat("en-ZA", {
   currency: "ZAR",
 }).format(cents / 100);
 
-async function readProblem(response: Response, fallback: string) {
-  const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.detail ?? body?.title ?? fallback);
-  return body;
-}
-
 export function ReservationPanel({ eventId, tiers, salesOpen, isSignedIn }: Props) {
   const [tierId, setTierId] = useState(tiers[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
@@ -27,12 +22,11 @@ export function ReservationPanel({ eventId, tiers, salesOpen, isSignedIn }: Prop
 
   const reserveMutation = useMutation({
     mutationFn: async (request: { eventId: string; tierId: string; quantity: number }) => {
-      const response = await fetch("/api/reservations", {
+      return await requestJson<Hold>("/api/reservations", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(request),
-      });
-      return await readProblem(response, "We could not reserve those tickets.") as Hold;
+      }, "We could not reserve those tickets.");
     },
     onSuccess: (reservation) => {
       setHold(reservation);
@@ -42,12 +36,11 @@ export function ReservationPanel({ eventId, tiers, salesOpen, isSignedIn }: Prop
 
   const checkoutMutation = useMutation({
     mutationFn: async (reservationId: string) => {
-      const response = await fetch("/api/checkout", {
+      return await requestJson<{ providerReference?: string }>("/api/checkout", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ reservationId }),
-      });
-      return await readProblem(response, "Checkout could not be started.") as { providerReference?: string };
+      }, "Checkout could not be started.");
     },
     onSuccess: (checkout) => setProviderReference(checkout.providerReference ?? "Payment accepted by the mock provider"),
   });
