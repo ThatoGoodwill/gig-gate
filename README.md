@@ -101,6 +101,17 @@ npm run dev
 
 The frontend includes public event discovery and detail pages, registration and sign-in, a ten-minute reservation and mock-checkout flow, a customer ticket wallet, an organiser dashboard for event creation, ticket-tier setup, publishing and event-scoped staff assignment, and a door-staff screen that accepts a scanned or pasted signed QR payload. Sign-in uses an HttpOnly session cookie and the UI provides sign-out. The door screen currently uses keyboard-wedge/manual input; camera-based QR capture remains follow-up work. The frontend reads the server-side API origin from `GIGGATE_API_URL`. Copy `web/.env.example` to `web/.env.local` for local development. Do not place server secrets in `NEXT_PUBLIC_*` variables.
 
+## Demo walkthrough
+
+1. Start the stack with `docker compose up --build` and open http://localhost:3000.
+2. Register an organiser account, open **Organise**, create an event with a future South African sales window and capacity, add a ticket tier, then publish it.
+3. Register a separate door-staff account. From the organiser dashboard, assign that account to the event with the **Door staff** role.
+4. In a separate browser/private window, register a customer account, open the published event, reserve tickets and continue to mock checkout.
+5. Open **My Tickets** after the provider webhook has been processed. Copy the signed entry code.
+6. Sign in as the assigned door-staff account, open **Door staff**, choose the event and paste the signed code. A second scan of the same ticket must be refused.
+
+Use separate accounts/browser sessions to demonstrate the event-scoped roles. The local mock provider is intentionally not a real payment processor.
+
 ## API overview
 
 All application routes are prefixed with `/api/v1`.
