@@ -207,6 +207,35 @@ public sealed class AuthAndAuthorizationTests(PostgresFixture pg) : IAsyncLifeti
         Assert.Equal(80, tier.GetProperty("available").GetInt32());
     }
 
+    [Fact]
+    public async Task A_new_event_cannot_be_published_until_its_cover_image_is_uploaded()
+    {
+        var organiser = await SignedIn("cover-required@example.com");
+        var created = await organiser.PostAsJsonAsync("/api/v1/events", new
+        {
+            name = "Cover Required", description = "Artwork test", venue = "Community Hall", capacity = 50,
+            salesStart = "2026-12-20T18:00", salesEnd = "2026-12-21T02:00",
+        });
+        created.EnsureSuccessStatusCode();
+        var eventId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, (await ApiTestClient.AddTierAsync(organiser, eventId, 50)).StatusCode);
+
+        var withoutImage = await organiser.PostAsync($"/api/v1/events/{eventId}/publish", null);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutImage.StatusCode);
+
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=");
+        using var image = new ByteArrayContent(png);
+        image.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        using var form = new MultipartFormDataContent();
+        form.Add(image, "file", "cover.png");
+        var uploaded = await organiser.PostAsync($"/api/v1/events/{eventId}/image", form);
+        Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await organiser.PostAsync($"/api/v1/events/{eventId}/publish", null)).StatusCode);
+        var detail = await _factory.CreateClient().GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}");
+        Assert.Contains("/api/event-images/", detail.GetProperty("coverImageUrl").GetString());
+    }
+
     // ---- South African time (FR-009, NFR-025, BR-012) ----------------------------------------------
 
     [Fact]
