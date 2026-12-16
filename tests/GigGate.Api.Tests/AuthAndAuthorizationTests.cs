@@ -233,7 +233,12 @@ public sealed class AuthAndAuthorizationTests(PostgresFixture pg) : IAsyncLifeti
 
         Assert.Equal(HttpStatusCode.NoContent, (await organiser.PostAsync($"/api/v1/events/{eventId}/publish", null)).StatusCode);
         var detail = await _factory.CreateClient().GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}");
-        Assert.Contains("/api/event-images/", detail.GetProperty("coverImageUrl").GetString());
+        var coverUrl = detail.GetProperty("coverImageUrl").GetString()!;
+        Assert.Contains("/api/event-images/", coverUrl);
+        var imagePath = coverUrl.Replace("/api/event-images/", "/api/v1/event-images/", StringComparison.Ordinal);
+        using var imageResponse = await _factory.CreateClient().GetAsync(imagePath);
+        Assert.Equal(HttpStatusCode.OK, imageResponse.StatusCode);
+        Assert.Equal("image/png", imageResponse.Content.Headers.ContentType?.MediaType);
     }
 
     // ---- South African time (FR-009, NFR-025, BR-012) ----------------------------------------------
