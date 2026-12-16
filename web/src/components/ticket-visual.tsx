@@ -27,6 +27,7 @@ const money = (cents: number, currency: string) =>
 export function TicketVisual(ticket: TicketVisualProps) {
   const barcodeRef = useRef<SVGSVGElement>(null);
   const [accent, setAccent] = useState("#3987ff");
+  const [coverFailed, setCoverFailed] = useState(false);
 
   const ticketNumber = `GG-${ticket.ticketId.replaceAll("-", "").slice(0, 12).toUpperCase()}`;
 
@@ -93,9 +94,9 @@ export function TicketVisual(ticket: TicketVisualProps) {
 
     JsBarcode(barcodeRef.current, ticketNumber, {
       format: "CODE128",
-      displayValue: true,
-      fontSize: 11,
-      height: 43,
+      displayValue: false,
+      height: 40,
+      width: 1.4,
       margin: 0,
       lineColor: "#101827",
       background: "#ffffff",
@@ -108,77 +109,72 @@ export function TicketVisual(ticket: TicketVisualProps) {
 
   return (
     <article className="real-ticket" style={style}>
-      {ticket.coverImageUrl && (
+      {ticket.coverImageUrl && !coverFailed && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="real-ticket-cover" src={ticket.coverImageUrl} alt="" />
+        <img
+          className="real-ticket-cover"
+          src={ticket.coverImageUrl}
+          alt=""
+          onError={() => setCoverFailed(true)}
+        />
       )}
       <div className="real-ticket-overlay" />
-      <div className="real-ticket-art">
-        {!ticket.coverImageUrl && (
-          <div className="ticket-art-fallback">GIGGATE</div>
-        )}
-        <div className="real-ticket-brand">
-          <span className="brand-mark">G</span>
-          <span>GIGGATE</span>
+
+      <div className="real-ticket-main">
+        <div className="real-ticket-top">
+          <div className="real-ticket-brand">
+            <span className="brand-mark">G</span>
+            <span>GIGGATE</span>
+          </div>
+          <span className={`real-ticket-status status-${ticket.status}`}>
+            {ticket.status}
+          </span>
         </div>
-        <span className={`real-ticket-status status-${ticket.status}`}>
-          {ticket.status}
-        </span>
+
         <div className="real-ticket-event">
           <span>YOUR EVENT PASS</span>
           <h2>{ticket.eventName}</h2>
           <p>{ticket.venue}</p>
         </div>
-      </div>
 
-      <div className="real-ticket-body">
-        <div className="ticket-tier-row">
+        <div className="ticket-facts-row">
           <div>
-            <span className="ticket-label">TICKET TYPE</span>
+            <span className="ticket-label">TICKET</span>
             <strong>{ticket.tierName}</strong>
           </div>
-          <div className="ticket-price">
-            <span className="ticket-label">TICKET PRICE</span>
+          <div>
+            <span className="ticket-label">PRICE</span>
             <strong>{money(ticket.priceCents, ticket.currency)}</strong>
           </div>
-        </div>
-
-        <div className="ticket-perforation">
-          <span />
-          <span />
-        </div>
-
-        <div className="ticket-code-area">
-          <div className="ticket-qr">
-            <QRCodeSVG
-              value={ticket.qrPayload}
-              size={158}
-              level="M"
-              marginSize={2}
-              bgColor="#ffffff"
-              fgColor="#101827"
-              title="Signed GigGate admission QR code"
-            />
-            <span>SCAN FOR ENTRY</span>
-          </div>
-
-          <div className="ticket-reference">
-            <span className="ticket-label">TICKET REFERENCE</span>
-            <strong>{ticketNumber}</strong>
-            <svg ref={barcodeRef} aria-label="Code 128 ticket reference barcode" />
-            <span className="ticket-barcode-note">
-              Reference barcode · QR is used for admission
-            </span>
-          </div>
-        </div>
-
-        <div className="ticket-footer">
           <div>
             <span className="ticket-label">ORDER TOTAL</span>
             <strong>{money(ticket.orderAmountCents, ticket.currency)}</strong>
           </div>
-          <span className="ticket-footer-brand">GIGGATE · YOUR MOMENT STARTS HERE</span>
+          <div>
+            <span className="ticket-label">REFERENCE</span>
+            <strong className="ticket-ref">{ticketNumber}</strong>
+          </div>
         </div>
+      </div>
+
+      <div className="ticket-stub">
+        <div className="ticket-qr">
+          <QRCodeSVG
+            value={ticket.qrPayload}
+            size={158}
+            level="M"
+            marginSize={2}
+            bgColor="#ffffff"
+            fgColor="#101827"
+            title="Signed GigGate admission QR code"
+          />
+          <span>SCAN FOR ENTRY</span>
+        </div>
+        <svg
+          ref={barcodeRef}
+          className="ticket-barcode"
+          aria-label={`Code 128 reference barcode ${ticketNumber}`}
+        />
       </div>
     </article>
   );
