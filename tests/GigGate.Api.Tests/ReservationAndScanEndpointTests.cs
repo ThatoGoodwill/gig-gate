@@ -42,6 +42,14 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var eventId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=");
+        using var image = new ByteArrayContent(png);
+        image.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        using var form = new MultipartFormDataContent();
+        form.Add(image, "file", "test-cover.png");
+        var upload = await organiser.PostAsync($"/api/v1/events/{eventId}/image", form);
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+
         var tier = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers",
             new { name = "General", priceCents = 2500L, allocation = 20 });
         Assert.Equal(HttpStatusCode.Created, tier.StatusCode);
