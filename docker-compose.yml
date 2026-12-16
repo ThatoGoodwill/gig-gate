@@ -26,6 +26,13 @@ services:
       GigGate__QrSecret: ${QR_SECRET:-giggate-local-qr-secret}
       PaymentProvider__BaseUrl: http://mock-payments:8081
       GigGate__UploadsPath: /app/uploads
+      # Ticket emails. Off unless EMAIL_ENABLED=true in your local .env (never commit real credentials).
+      Email__Enabled: ${EMAIL_ENABLED:-false}
+      Email__Host: ${EMAIL_HOST:-smtp.gmail.com}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__From: ${EMAIL_FROM:-}
     volumes:
       - giggate-event-images:/app/uploads
     ports:
