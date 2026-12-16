@@ -31,7 +31,8 @@ public static class EventEndpoints
             if (contentType is null) return Results.NotFound();
             var root = configuration["GigGate:UploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "uploads");
             var path = Path.Combine(root, fileName);
-            return File.Exists(path) ? Results.File(path, contentType, enableRangeProcessing: true) : Results.NotFound();
+            if (!File.Exists(path)) return Results.NotFound();
+            return Results.File(path, contentType, enableRangeProcessing: true);
         }).AllowAnonymous();
 
         // Everything below needs a signed-in user; the event-level role is then checked inside the service.
