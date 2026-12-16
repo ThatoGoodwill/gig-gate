@@ -49,6 +49,7 @@ public sealed class OpenApiEndpointTests(PostgresFixture pg) : IAsyncLifetime
             "/api/v1/reservations/{reservationId}/checkout",
             "/api/v1/reservations/{reservationId}/payment-status/{providerReference}",
             "/api/v1/me/tickets",
+            "/api/v1/me/tickets/page",
             "/api/v1/events/{eventId}/scan",
             "/api/v1/webhooks/payments",
         ];

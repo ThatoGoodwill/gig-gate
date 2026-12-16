@@ -60,6 +60,7 @@ export function ReservationPanel({
     "idle" | "pending" | "paid" | "expired"
   >("idle");
   const [now, setNow] = useState(0);
+  const [modalOpen, setModalOpen] = useState(false);
 
   const selectedTier = tiers.find((tier) => tier.id === tierId);
   const currentQuantity = quantity;
@@ -268,8 +269,48 @@ export function ReservationPanel({
   }, [hold, providerReference, paymentStatus]);
 
   return (
-    <aside className="reservation-panel">
-      <h2>Choose your tickets</h2>
+    <>
+      <button
+        className="primary-button reserve-trigger"
+        type="button"
+        onClick={() => setModalOpen(true)}
+      >
+        {hold ? "View reservation" : "Reserve Tickets"}
+      </button>
+
+      {modalOpen && (
+        <div
+          className="compact-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !busy) {
+              setModalOpen(false);
+            }
+          }}
+        >
+          <section
+            className="compact-modal reservation-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reservation-modal-title"
+          >
+            <div className="compact-modal-header">
+              <div>
+                <span className="eyebrow">GIGGATE CHECKOUT</span>
+                <h2 id="reservation-modal-title">Reserve tickets</h2>
+                <p>Choose your tickets and complete your reservation securely.</p>
+              </div>
+              <button
+                className="compact-modal-close"
+                type="button"
+                aria-label="Close reservation"
+                onClick={() => setModalOpen(false)}
+                disabled={busy}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="reservation-panel reservation-panel-modal">
 
       {!isSignedIn ? (
         <>
@@ -512,6 +553,10 @@ export function ReservationPanel({
           {paymentStatus === "unavailable" && "We cannot retrieve payment status right now. Please wait and check again."}
         </p>
       )}
-    </aside>
+            </div>
+          </section>
+        </div>
+      )}
+    </>
   );
 }

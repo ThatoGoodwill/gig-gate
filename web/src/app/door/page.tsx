@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { LogoutButton } from "@/components/logout-button";
+import { SiteHeader } from "@/components/site-header";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { DoorScanner } from "@/components/door-scanner";
@@ -27,10 +26,7 @@ export default async function DoorPage() {
 
   return (
     <>
-      <header className="shell topbar">
-        <Link href="/" className="brand"><span className="brand-mark">G</span><span>GigGate</span></Link>
-        <nav className="nav"><Link href="/">Explore events</Link><Link href="/organiser">Organise</Link><Link href="/tickets">My Tickets</Link><LogoutButton /></nav>
-      </header>
+      <SiteHeader />
       <main className="shell door-page">
         <div className="section-head"><div><h1>Door staff</h1><p>Verify signed tickets and record one-time admission.</p></div></div>
         <DoorScanner events={events} />

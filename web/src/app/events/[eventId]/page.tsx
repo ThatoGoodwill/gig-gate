@@ -1,5 +1,5 @@
+import { SiteHeader } from "@/components/site-header";
 import Link from "next/link";
-import Image from "next/image";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -61,13 +61,17 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
 
   return (
     <>
-      <header className="shell topbar">
-        <Link href="/" className="brand"><span className="brand-mark">G</span><span>GigGate</span></Link>
-        <nav className="nav"><Link href="/">Explore events</Link><Link href="/organiser">Organise</Link><Link href="/door">Door staff</Link><Link href="/tickets">My Tickets</Link></nav>
-      </header>
-      <main className="shell event-detail">
+      <SiteHeader />
+      <main
+        className="shell event-detail"
+        style={{
+          backgroundImage: event.coverImageUrl
+            ? `url("${event.coverImageUrl}")`
+            : undefined,
+        }}
+      >
         <Link href="/" className="back-link">← All events</Link>
-        {event.coverImageUrl && <div className="event-detail-cover"><Image src={event.coverImageUrl} alt={`${event.name} event cover`} fill priority sizes="100vw" className="event-cover-image" unoptimized /></div>}
+        
         <div className="event-detail-grid">
           <section className="event-detail-copy">
             <span className="event-tag">{event.salesOpen ? "Tickets on sale" : "Sales closed"}</span>

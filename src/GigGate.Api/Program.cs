@@ -37,6 +37,7 @@ builder.Services.AddScoped<DiscoveryService>();
 builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<CheckoutService>();
 builder.Services.AddScoped<CustomerTicketService>();
+builder.Services.AddScoped<CustomerTicketEmailService>();
 builder.Services.AddScoped<PaymentWebhookService>();
 builder.Services.AddScoped<ExpiryService>();
 builder.Services.AddScoped<ScanService>();
