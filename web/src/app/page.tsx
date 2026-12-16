@@ -37,7 +37,7 @@ export default async function HomePage() {
               </p>
               <div className="hero-actions">
                 <Link href="#events" className="primary-button hero-button">Explore events <ArrowRight size={17} /></Link>
-                <Link href="/organiser" className="hero-secondary-link">I'm hosting an event</Link>
+                <Link href="/organiser" className="hero-secondary-link">I&apos;m hosting an event</Link>
               </div>
               <div className="hero-proof">
                 <span><Sparkles size={15} /> Discover local experiences</span>
@@ -103,7 +103,7 @@ export default async function HomePage() {
 
         <section className="shell host-banner">
           <div className="host-banner-mark"><Ticket size={25} /></div>
-          <div><span className="eyebrow">GOT SOMETHING GOING ON?</span><h2>Make it an event. <span>Make it GigGate.</span></h2><p>Bring your crowd together. We'll help get them through the gate.</p></div>
+          <div><span className="eyebrow">GOT SOMETHING GOING ON?</span><h2>Make it an event. <span>Make it GigGate.</span></h2><p>Bring your crowd together. We&apos;ll help get them through the gate.</p></div>
           <Link href="/organiser" className="secondary-button host-banner-button">Start organising <ArrowRight size={16} /></Link>
         </section>
       </main>
