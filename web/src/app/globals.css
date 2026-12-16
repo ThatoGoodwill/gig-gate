@@ -336,3 +336,20 @@ button, input { font: inherit; }
   .compact-modal { padding:18px; }
 }
 @media (max-width:420px) { .compact-form-grid { grid-template-columns:1fr; } }
+
+
+/* Uploaded event artwork */
+.event-card-art { position:relative; }
+.event-cover-image { object-fit:cover; object-position:center; }
+.event-card-art:has(.event-cover-image)::after,
+.event-detail-cover::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg, rgb(4 9 18 / 5%), rgb(4 9 18 / 20%)); }
+.event-detail-cover { position:relative; width:100%; height:clamp(210px, 34vw, 390px); margin:20px 0 28px; overflow:hidden; border:1px solid #2a4264; border-radius:18px; background:#101b2d; }
+.organiser-event-identity { display:flex; align-items:center; gap:13px; min-width:0; }
+.organiser-event-thumb { flex:0 0 auto; width:76px; height:58px; border:1px solid #314968; border-radius:9px; object-fit:cover; }
+.cover-image-preview { display:block; width:100%; max-height:190px; border:1px solid #355174; border-radius:10px; object-fit:cover; }
+.compact-form input[type="file"] { min-height:44px; padding:8px; border:1px dashed #42638d; background:rgb(30 70 120 / 12%); }
+@media (max-width:580px) {
+  .organiser-event-identity { align-items:flex-start; }
+  .organiser-event-thumb { width:64px; height:52px; }
+  .event-detail-cover { margin-block:14px 22px; border-radius:13px; }
+}
