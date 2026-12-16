@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Modal } from "@/components/modal";
 import { TicketVisual } from "@/components/ticket-visual";
 
 export type WalletTicket = {
@@ -45,6 +46,10 @@ export function TicketWallet() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
+  const [emailTicket, setEmailTicket] = useState<WalletTicket | null>(null);
+  const [emailAddress, setEmailAddress] = useState("");
+  const [emailState, setEmailState] = useState<"idle" | "sending" | "sent">("idle");
+  const [emailError, setEmailError] = useState("");
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -119,6 +124,42 @@ export function TicketWallet() {
 
     return () => controller.abort();
   }, [page, filter, debouncedSearch, retryCount]);
+
+  function openEmailDialog(ticket: WalletTicket) {
+    setEmailTicket(ticket);
+    setEmailAddress("");
+    setEmailState("idle");
+    setEmailError("");
+  }
+
+  async function sendTicketEmail(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!emailTicket || emailState === "sending") return;
+
+    setEmailState("sending");
+    setEmailError("");
+
+    try {
+      const response = await fetch(`/api/tickets/${emailTicket.ticketId}/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: emailAddress.trim() }),
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | { title?: string; detail?: string }
+        | null;
+
+      if (!response.ok) {
+        setEmailError(payload?.detail ?? payload?.title ?? "The ticket could not be emailed.");
+        setEmailState("idle");
+        return;
+      }
+      setEmailState("sent");
+    } catch {
+      setEmailError("The service could not be reached. Please try again.");
+      setEmailState("idle");
+    }
+  }
 
   function changeFilter(value: string) {
     setFilter(value);
@@ -228,13 +269,9 @@ export function TicketWallet() {
                   <button
                     type="button"
                     className="ticket-wallet-email"
-                    onClick={() =>
-                      window.dispatchEvent(
-                        new CustomEvent("giggate:email-ticket", {
-                          detail: { ticketId: ticket.ticketId },
-                        }),
-                      )
-                    }
+                    disabled={ticket.status !== "issued"}
+                    title={ticket.status !== "issued" ? "Only valid tickets can be emailed" : undefined}
+                    onClick={() => openEmailDialog(ticket)}
                   >
                     Send by email
                   </button>
@@ -331,6 +368,61 @@ export function TicketWallet() {
           </section>
         </div>
       )}
+
+      <Modal
+        open={emailTicket !== null}
+        onClose={() => setEmailTicket(null)}
+        locked={emailState === "sending"}
+        eyebrow="GIGGATE TICKETS"
+        title="Send ticket by email"
+        description={emailTicket ? `${emailTicket.eventName} · ${emailTicket.tierName}` : undefined}
+      >
+        {emailState === "sent" ? (
+          <div className="organiser-form compact-form">
+            <p className="success-message" role="status">
+              Ticket sent. It may take a minute to arrive; check spam if you cannot see it.
+            </p>
+            <div className="compact-modal-actions">
+              <button className="primary-button" type="button" onClick={() => setEmailTicket(null)}>
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={sendTicketEmail} className="organiser-form compact-form">
+            <label className="form-field">
+              Recipient email
+              <input
+                type="email"
+                required
+                maxLength={254}
+                autoComplete="email"
+                placeholder="name@example.com"
+                value={emailAddress}
+                onChange={(event) => setEmailAddress(event.target.value)}
+              />
+            </label>
+            <p className="field-hint">
+              The email contains this ticket&apos;s entry QR code. Anyone who has it can use the ticket
+              once, so only send it to people you trust.
+            </p>
+            {emailError && <p className="form-error" role="alert">{emailError}</p>}
+            <div className="compact-modal-actions">
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setEmailTicket(null)}
+                disabled={emailState === "sending"}
+              >
+                Cancel
+              </button>
+              <button className="primary-button" type="submit" disabled={emailState === "sending"}>
+                {emailState === "sending" ? "Sending…" : "Send ticket"}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </>
   );
 }
