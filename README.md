@@ -104,7 +104,7 @@ The frontend includes public event discovery and detail pages, registration and 
 ## Demo walkthrough
 
 1. Start the stack with `docker compose up --build` and open http://localhost:3000.
-2. Register an organiser account, open **Organise**, create an event with a future South African sales window and capacity, add a ticket tier, then publish it.
+2. Register an organiser account, open **Organise**, create an event with a future South African sales window and capacity, upload its JPEG/PNG/WebP cover image (up to 5 MB), add a ticket tier, then publish it.
 3. Register a separate door-staff account. From the organiser dashboard, assign that account to the event with the **Door staff** role.
 4. In a separate browser/private window, register a customer account, open the published event, reserve tickets and continue to mock checkout.
 5. Open **My Tickets** after the provider webhook has been processed. Copy the signed entry code.
