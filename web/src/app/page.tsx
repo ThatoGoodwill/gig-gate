@@ -7,7 +7,6 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const events = await getPublishedEvents();
-  const featuredCover = events.find((event) => event.coverImageUrl)?.coverImageUrl;
 
   return (
     <>
@@ -28,7 +27,6 @@ export default async function HomePage() {
 
       <main>
         <section className="home-hero">
-          {featuredCover && <Image src={featuredCover} alt="" fill priority sizes="100vw" className="home-hero-background" unoptimized />}
           <div className="hero-grid-glow" aria-hidden="true" />
           <div className="shell hero-inner">
             <div className="hero-copy">

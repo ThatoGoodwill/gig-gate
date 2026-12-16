@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
+import { TicketVisual } from "@/components/ticket-visual";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -13,6 +14,7 @@ type Ticket = {
   eventId: string;
   eventName: string;
   venue: string;
+  coverImageUrl?: string | null;
   tierName: string;
   priceCents: number;
   orderAmountCents: number;
@@ -63,21 +65,19 @@ export default async function TicketsPage() {
         ) : (
           <div className="tickets-list">
             {tickets.map((ticket) => (
-              <article className="ticket-card" key={ticket.ticketId}>
-                <div className="ticket-heading">
-                  <div><span className="event-tag">{ticket.status}</span><h2>{ticket.eventName}</h2><p>{ticket.venue}</p></div>
-                  <strong>{ticket.tierName}</strong>
-                </div>
-                <dl className="ticket-facts">
-                  <div><dt>Ticket price</dt><dd>{money(ticket.priceCents)}</dd></div>
-                  <div><dt>Order total</dt><dd>{money(ticket.orderAmountCents)}</dd></div>
-                </dl>
-                <details className="qr-details">
-                  <summary>Show signed entry code</summary>
-                  <code>{ticket.qrPayload}</code>
-                  <p className="field-hint">This signed code contains ticket and event identifiers, not your personal details. Keep it private.</p>
-                </details>
-              </article>
+              <TicketVisual
+                key={ticket.ticketId}
+                ticketId={ticket.ticketId}
+                eventName={ticket.eventName}
+                venue={ticket.venue}
+                coverImageUrl={ticket.coverImageUrl}
+                tierName={ticket.tierName}
+                priceCents={ticket.priceCents}
+                orderAmountCents={ticket.orderAmountCents}
+                currency={ticket.currency}
+                status={ticket.status}
+                qrPayload={ticket.qrPayload}
+              />
             ))}
           </div>
         )}

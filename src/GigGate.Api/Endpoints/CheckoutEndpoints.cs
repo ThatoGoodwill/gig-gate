@@ -19,5 +19,25 @@ public static class CheckoutEndpoints
                     new { reservationId, providerReference = result.Value!.ProviderReference, status = result.Value.Status })
                 : ApiResults.Fail(http, result.Kind, result.Message);
         }).RequireAuthorization();
+
+        routes.MapGet(
+            "/api/v1/reservations/{reservationId:guid}/payment-status/{providerReference}",
+            async (
+                Guid reservationId,
+                string providerReference,
+                HttpContext http,
+                CheckoutService checkout,
+                CancellationToken ct) =>
+            {
+                var result = await checkout.GetStatusAsync(
+                    reservationId,
+                    providerReference,
+                    http.User.UserId(),
+                    ct);
+
+                return result.Ok
+                    ? Results.Ok(result.Value)
+                    : ApiResults.Fail(http, result.Kind, result.Message);
+            }).RequireAuthorization();
     }
 }

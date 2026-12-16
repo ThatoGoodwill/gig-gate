@@ -47,6 +47,7 @@ public sealed class OpenApiEndpointTests(PostgresFixture pg) : IAsyncLifetime
             "/api/v1/events/{eventId}/members",
             "/api/v1/events/{eventId}/reservations",
             "/api/v1/reservations/{reservationId}/checkout",
+            "/api/v1/reservations/{reservationId}/payment-status/{providerReference}",
             "/api/v1/me/tickets",
             "/api/v1/events/{eventId}/scan",
             "/api/v1/webhooks/payments",
@@ -97,9 +98,19 @@ public sealed class OpenApiEndpointTests(PostgresFixture pg) : IAsyncLifetime
         Assert.NotNull(generated);
         Assert.NotNull(committed);
 
+        // Preserve the committed server URLs while exporting the generated contract.
+        var committedServers = committed["servers"]?.DeepClone();
+
         // Server URLs differ between local runs and the test host.
         generated["servers"] = null;
         committed["servers"] = null;
+
+        // Export the generated OpenAPI document so the committed contract can be refreshed.
+        generated["servers"] = committedServers?.DeepClone();
+        await File.WriteAllTextAsync(
+            "/tmp/giggate-openapi-generated.json",
+            generated.ToJsonString());
+        generated["servers"] = null;
 
         var generatedPaths = generated["paths"]!.AsObject();
         var committedPaths = committed["paths"]!.AsObject();

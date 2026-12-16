@@ -7,9 +7,11 @@ namespace GigGate.Api.Application;
 
 public sealed record CustomerTicketView(
     Guid TicketId,
+    Guid ReservationId,
     Guid EventId,
     string EventName,
     string Venue,
+    string? CoverImageUrl,
     string TierName,
     long PriceCents,
     long OrderAmountCents,
@@ -32,9 +34,11 @@ public sealed class CustomerTicketService(GigGateDb db, QrTicketSigner signer)
             select new
             {
                 ticket.Id,
+                ticket.ReservationId,
                 ticket.EventId,
                 ev.Name,
                 ev.Venue,
+                ev.CoverImageUrl,
                 TierName = tier.Name,
                 tier.PriceCents,
                 reservation.AmountCents,
@@ -43,9 +47,11 @@ public sealed class CustomerTicketService(GigGateDb db, QrTicketSigner signer)
 
         return rows.Select(row => new CustomerTicketView(
             row.Id,
+            row.ReservationId,
             row.EventId,
             row.Name,
             row.Venue,
+            row.CoverImageUrl,
             row.TierName,
             row.PriceCents,
             row.AmountCents,
