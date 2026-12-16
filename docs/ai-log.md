@@ -1,6 +1,6 @@
 # AI use log
 
-I used an AI assistant (Claude) while building GigGate. This log records what I asked for, what I kept, and what I rejected or corrected. **The author must review every line below and add their own entries; the panel will ask about these.**
+I used AI assistants (Claude and ChatGPT) while building GigGate. This log records what I asked for, what I kept, and what I rejected or corrected. **The author must review every line below and add their own entries; the panel will ask about these.**
 
 ## What I asked for
 - A first pass at the architecture, decision records, and the reservation / webhook / expiry / scan services with their proof tests.
