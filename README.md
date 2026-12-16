@@ -10,7 +10,7 @@ The project is built for the Bitcube capstone brief. Money is stored as integer 
 - Ten-minute inventory holds with an expiry worker.
 - Signed mock-payment webhooks with idempotent processing and late-payment refunds.
 - Signed QR tickets and atomic single admission.
-- Next.js 16 frontend with public event discovery, organiser image uploads, ticket checkout and door tools.
+- Next.js 16 frontend with public event discovery, organiser image uploads, homepage artwork, ticket checkout and door tools.
 - OpenAPI 3.1.1 contract at `openapi/v1.json`, served at `/openapi/v1.json`; Scalar reference at `/scalar/v1`.
 - PostgreSQL-backed service and HTTP integration tests, including the four capstone concurrency proofs.
 - Docker Compose local environment and CI checks.
