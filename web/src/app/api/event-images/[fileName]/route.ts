@@ -7,7 +7,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   const { fileName } = await params;
   if (!safeName.test(fileName)) return new NextResponse(null, { status: 404 });
   try {
-    const upstream = await fetch(new URL(`/api/event-images/${fileName}`, apiUrl), { cache: "force-cache" });
+    const upstream = await fetch(new URL(`/api/v1/event-images/${fileName}`, apiUrl), { cache: "force-cache" });
     if (!upstream.ok) return new NextResponse(null, { status: upstream.status });
     const contentType = upstream.headers.get("content-type");
     if (!contentType || !["image/jpeg", "image/png", "image/webp"].includes(contentType))

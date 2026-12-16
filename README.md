@@ -10,7 +10,7 @@ The project is built for the Bitcube capstone brief. Money is stored as integer 
 - Ten-minute inventory holds with an expiry worker.
 - Signed mock-payment webhooks with idempotent processing and late-payment refunds.
 - Signed QR tickets and atomic single admission.
-- Next.js 16 frontend foundation under `web/`.
+- Next.js 16 frontend with public event discovery, organiser image uploads, ticket checkout and door tools.
 - OpenAPI 3.1.1 contract at `openapi/v1.json`, served at `/openapi/v1.json`; Scalar reference at `/scalar/v1`.
 - PostgreSQL-backed service and HTTP integration tests, including the four capstone concurrency proofs.
 - Docker Compose local environment and CI checks.
@@ -44,7 +44,7 @@ Services:
 - Scalar API reference: http://localhost:8080/scalar/v1
 - Mock payment provider health: http://localhost:8081/health
 
-The checked-in `.env.example` contains local-only development secrets. Replace every secret with a strong, unique value before sharing the environment or deploying it. Never commit `.env`.
+Event cover images are stored in the separate `giggate-event-images` Docker volume; the PostgreSQL volume is unchanged. The checked-in `.env.example` contains local-only development secrets. Replace every secret with a strong, unique value before sharing the environment or deploying it. Never commit `.env`.
 
 Stop the services:
 
@@ -125,6 +125,8 @@ All application routes are prefixed with `/api/v1`.
 | GET | `/me/events` | Signed in | List events managed by the current user |
 | POST | `/events` | Signed in | Create an event |
 | POST | `/events/{eventId}/tiers` | Event organiser | Add a ticket tier |
+| POST | `/events/{eventId}/image` | Event organiser | Upload a JPEG, PNG or WebP event cover (max 5 MB) |
+| GET | `/event-images/{fileName}` | Public | Read an uploaded event cover image |
 | POST | `/events/{eventId}/publish` | Event organiser | Publish an event |
 | GET/POST | `/events/{eventId}/members` | Event organiser | List or assign event-scoped staff |
 | POST | `/events/{eventId}/reservations` | Signed in | Create a ten-minute ticket hold |

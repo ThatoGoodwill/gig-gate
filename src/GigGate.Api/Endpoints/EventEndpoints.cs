@@ -19,7 +19,7 @@ public static class EventEndpoints
                 : ApiResults.Problem(http, StatusCodes.Status404NotFound, "Not found", "No published event has that id."));
 
         // Public image reads use opaque, server-generated names; uploads are organiser-only.
-        routes.MapGet("/api/event-images/{fileName}", (string fileName, IConfiguration configuration) =>
+        routes.MapGet("/api/v1/event-images/{fileName}", (string fileName, IConfiguration configuration) =>
         {
             var extension = Path.GetExtension(fileName).ToLowerInvariant();
             if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName), "N", out _))
