@@ -532,3 +532,34 @@ button, input { font: inherit; }
   }
   .ticket-stub::before, .ticket-stub::after { background: white; }
 }
+
+
+/* Event page: the event's own cover is the page background; details sit on a glass panel */
+.event-backdrop { position: fixed; z-index: -1; inset: 0; overflow: hidden; background: #070a12; }
+.event-backdrop::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgb(4 8 18 / 82%), rgb(4 8 18 / 52%) 60%, rgb(4 8 18 / 70%)),
+    linear-gradient(0deg, rgb(4 8 18 / 70%), transparent 45%);
+}
+.event-hero {
+  max-width: 680px; padding: 28px; border: 1px solid rgb(255 255 255 / 14%); border-radius: 18px;
+  background: rgb(7 12 24 / 58%); backdrop-filter: blur(10px); box-shadow: 0 24px 70px rgb(0 0 0 / 40%);
+}
+.event-hero h1 { margin: 14px 0; font-size: clamp(2rem, 5.5vw, 3.4rem); line-height: 1.02; letter-spacing: -.05em; }
+.event-meta { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; color: #d4def0; font-size: .88rem; }
+.event-meta li { display: flex; align-items: center; gap: 9px; }
+.event-meta svg { flex: 0 0 auto; color: var(--accent-strong); }
+.event-hero .event-description { margin: 0 0 22px; color: #c3cfe4; }
+.event-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 8px; }
+.reserve-button { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; padding: 12px 26px; border-radius: 12px; font-size: 1rem; font-weight: 800; color: #fff; }
+.event-from-price { color: #b4c3dc; font-size: .86rem; }
+.event-from-price strong { color: #fff; font-size: 1.05rem; }
+.event-hero .tier-list { margin-top: 24px; padding-top: 6px; border-top: 1px solid rgb(255 255 255 / 14%); }
+.event-hero .tier-row { padding: 12px 0; border-bottom-color: rgb(255 255 255 / 12%); }
+.event-hero .tier-row span { color: #a9b8d1; }
+
+/* Reservation / checkout content now lives inside the shared compact pop-up */
+.reservation-panel { position: static; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.compact-modal-backdrop[hidden] { display: none; }
+@media (max-width: 580px) { .event-hero { padding: 20px 18px; } .reserve-button { width: 100%; justify-content: center; } }

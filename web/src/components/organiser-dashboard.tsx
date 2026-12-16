@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Modal } from "@/components/modal";
 
 type MyEvent = { eventId: string; name: string; role: string; isPublished: boolean; salesStart: string; coverImageUrl?: string | null };
 type Props = { initialEvents: MyEvent[] };
@@ -20,15 +21,6 @@ export function OrganiserDashboard({ initialEvents }: Props) {
   const [coverPreview, setCoverPreview] = useState("");
 
   useEffect(() => () => { if (coverPreview) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
-
-  useEffect(() => {
-    if (!dialog) return;
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !busy) setDialog(null);
-    }
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [dialog, busy]);
 
   function openDialog(next: Exclude<DialogState, null>, eventId = "") {
     setError("");
@@ -142,6 +134,12 @@ export function OrganiserDashboard({ initialEvents }: Props) {
     finally { setBusy(false); }
   }
 
+  const dialogCopy =
+    dialog === "create" ? { title: "Create an event", description: "Add the essentials and choose the image guests will see." }
+    : dialog === "tier" ? { title: "Add ticket tier", description: "Set the ticket name, price and available allocation." }
+    : dialog === "image" ? { title: "Event cover image", description: "Upload a JPEG, PNG or WebP image up to 5 MB." }
+    : { title: "Assign event staff", description: "Give a registered account access to this event." };
+
   return (
     <>
       <div className="organiser-toolbar">
@@ -174,13 +172,14 @@ export function OrganiserDashboard({ initialEvents }: Props) {
       {error && !dialog && <p className="form-error organiser-feedback" role="alert">{error}</p>}
       {message && <p className="success-message organiser-feedback" role="status">{message}</p>}
 
-      {dialog && (
-        <div className="compact-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setDialog(null); }}>
-          <section className="compact-modal" role="dialog" aria-modal="true" aria-labelledby="organiser-dialog-title">
-            <div className="compact-modal-header">
-              <div><span className="eyebrow">GIGGATE ORGANISER</span><h2 id="organiser-dialog-title">{dialog === "create" ? "Create an event" : dialog === "tier" ? "Add ticket tier" : dialog === "image" ? "Event cover image" : "Assign event staff"}</h2><p>{dialog === "create" ? "Add the essentials and choose the image guests will see." : dialog === "tier" ? "Set the ticket name, price and available allocation." : dialog === "image" ? "Upload a JPEG, PNG or WebP image up to 5 MB." : "Give a registered account access to this event."}</p></div>
-              <button className="compact-modal-close" type="button" aria-label="Close dialog" onClick={() => setDialog(null)} disabled={busy}>×</button>
-            </div>
+      <Modal
+        open={dialog !== null}
+        onClose={() => setDialog(null)}
+        locked={busy}
+        eyebrow="GIGGATE ORGANISER"
+        title={dialogCopy.title}
+        description={dialogCopy.description}
+      >
             {dialog === "create" && (
               <form action={createEvent} className="organiser-form compact-form">
                 <label className="form-field">Event name<input name="name" required maxLength={200} placeholder="e.g. Summer Link Up" /></label>
@@ -220,9 +219,7 @@ export function OrganiserDashboard({ initialEvents }: Props) {
                 <div className="compact-modal-actions"><button className="secondary-button" type="button" onClick={() => setDialog(null)} disabled={busy}>Cancel</button><button className="primary-button" type="submit" disabled={busy}>{busy ? "Assigning…" : "Assign role"}</button></div>
               </form>
             )}
-          </section>
-        </div>
-      )}
+      </Modal>
     </>
   );
 }

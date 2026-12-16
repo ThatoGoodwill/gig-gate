@@ -268,9 +268,7 @@ export function ReservationPanel({
   }, [hold, providerReference, paymentStatus]);
 
   return (
-    <aside className="reservation-panel">
-      <h2>Choose your tickets</h2>
-
+    <div className="reservation-panel">
       {!isSignedIn ? (
         <>
           <p>Sign in or create an account to reserve tickets.</p>
@@ -512,6 +510,6 @@ export function ReservationPanel({
           {paymentStatus === "unavailable" && "We cannot retrieve payment status right now. Please wait and check again."}
         </p>
       )}
-    </aside>
+    </div>
   );
 }

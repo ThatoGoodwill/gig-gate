@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SiteHeader } from "@/components/site-header";
 import Image from "next/image";
 import { ArrowRight, CalendarDays, MapPin, Sparkles, Ticket } from "lucide-react";
 import { formatSouthAfricanDate, getPublishedEvents } from "@/lib/events";
@@ -10,20 +11,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <header className="shell topbar">
-        <Link href="/" className="brand" aria-label="GigGate home">
-          <span className="brand-mark" aria-hidden="true"><Ticket size={19} strokeWidth={2.6} /></span>
-          <span>gig<span className="brand-word-accent">gate</span></span>
-        </Link>
-        <nav className="nav" aria-label="Main navigation">
-          <Link href="#events">Explore events</Link>
-          <Link href="/organiser">Organise</Link>
-          <Link href="/door">Door staff</Link>
-          <Link href="/tickets">My Tickets</Link>
-          <Link href="/login">Sign in</Link>
-          <Link href="/register" className="nav-cta">Get started <ArrowRight size={15} aria-hidden="true" /></Link>
-        </nav>
-      </header>
+      <SiteHeader exploreHref="#events" />
 
       <main>
         <section className="home-hero">

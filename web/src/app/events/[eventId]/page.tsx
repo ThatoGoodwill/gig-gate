@@ -3,8 +3,10 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { CalendarDays, MapPin, Clock } from "lucide-react";
 import { api } from "@/api/client";
-import { ReservationPanel } from "@/components/reservation-panel";
+import { SiteHeader } from "@/components/site-header";
+import { ReserveTickets } from "@/components/reserve-tickets";
 
 type EventDetail = {
   id: string;
@@ -58,38 +60,44 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
 
   const event = data as unknown as EventDetail;
   const isSignedIn = Boolean((await cookies()).get("giggate_session")?.value);
+  const cheapest = event.tiers.length ? Math.min(...event.tiers.map((tier) => tier.priceCents)) : null;
 
   return (
     <>
-      <header className="shell topbar">
-        <Link href="/" className="brand"><span className="brand-mark">G</span><span>GigGate</span></Link>
-        <nav className="nav"><Link href="/">Explore events</Link><Link href="/organiser">Organise</Link><Link href="/door">Door staff</Link><Link href="/tickets">My Tickets</Link></nav>
-      </header>
+      {/* The event's own uploaded cover becomes the page background. */}
+      {event.coverImageUrl && (
+        <div className="event-backdrop" aria-hidden="true">
+          <Image src={event.coverImageUrl} alt="" fill priority sizes="100vw" className="event-cover-image" unoptimized />
+        </div>
+      )}
+      <SiteHeader />
       <main className="shell event-detail">
         <Link href="/" className="back-link">← All events</Link>
-        {event.coverImageUrl && <div className="event-detail-cover"><Image src={event.coverImageUrl} alt={`${event.name} event cover`} fill priority sizes="100vw" className="event-cover-image" unoptimized /></div>}
-        <div className="event-detail-grid">
-          <section className="event-detail-copy">
-            <span className="event-tag">{event.salesOpen ? "Tickets on sale" : "Sales closed"}</span>
-            <h1>{event.name}</h1>
-            <p className="event-description">{event.description}</p>
-            <dl className="event-facts">
-              <div><dt>Venue</dt><dd>{event.venue}</dd></div>
-              <div><dt>Sales open</dt><dd>{date(event.salesStart)}</dd></div>
-              <div><dt>Sales close</dt><dd>{date(event.salesEnd)}</dd></div>
-            </dl>
-            <section className="tier-list" aria-labelledby="tiers-heading">
-              <h2 id="tiers-heading">Ticket options</h2>
-              {event.tiers.map((tier) => (
-                <div className="tier-row" key={tier.id}>
-                  <div><strong>{tier.name}</strong><span>{tier.available} available</span></div>
-                  <strong>{money(tier.priceCents)}</strong>
-                </div>
-              ))}
-            </section>
+        <section className="event-hero">
+          <span className="event-tag">{event.salesOpen ? "Tickets on sale" : "Sales closed"}</span>
+          <h1>{event.name}</h1>
+          <ul className="event-meta" aria-label="Event details">
+            <li><MapPin size={16} aria-hidden="true" /> {event.venue}</li>
+            <li><CalendarDays size={16} aria-hidden="true" /> Sales open {date(event.salesStart)}</li>
+            <li><Clock size={16} aria-hidden="true" /> Sales close {date(event.salesEnd)}</li>
+          </ul>
+          {event.description && <p className="event-description">{event.description}</p>}
+
+          <div className="event-cta">
+            <ReserveTickets eventId={event.id} tiers={event.tiers} salesOpen={event.salesOpen} isSignedIn={isSignedIn} />
+            {cheapest !== null && <span className="event-from-price">From <strong>{money(cheapest)}</strong></span>}
+          </div>
+
+          <section className="tier-list" aria-labelledby="tiers-heading">
+            <h2 id="tiers-heading">Ticket options</h2>
+            {event.tiers.map((tier) => (
+              <div className="tier-row" key={tier.id}>
+                <div><strong>{tier.name}</strong><span>{tier.available > 0 ? `${tier.available} available` : "Sold out"}</span></div>
+                <strong>{money(tier.priceCents)}</strong>
+              </div>
+            ))}
           </section>
-          <ReservationPanel eventId={event.id} tiers={event.tiers} salesOpen={event.salesOpen} isSignedIn={isSignedIn} />
-        </div>
+        </section>
       </main>
     </>
   );
