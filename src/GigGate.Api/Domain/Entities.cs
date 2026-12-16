@@ -12,6 +12,8 @@ public sealed class Event
     public DateTimeOffset SalesStart { get; set; }
     public DateTimeOffset SalesEnd { get; set; }
     public bool IsPublished { get; set; }
+    public string? CoverImageUrl { get; set; }
+    public bool CoverImageRequired { get; set; }
 
     // Denormalised counters. Only ever changed by conditional UPDATE statements (see ADR 0001).
     public int Sold { get; set; }

@@ -75,8 +75,14 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    // TODO: replace with migrations once the model settles.
-    scope.ServiceProvider.GetRequiredService<GigGateDb>().Database.EnsureCreated();
+    var database = scope.ServiceProvider.GetRequiredService<GigGateDb>().Database;
+    // EnsureCreated preserves the existing local database. Additive IF NOT EXISTS statements
+    // bring databases created before event artwork support up to the current model safely.
+    database.EnsureCreated();
+    await database.ExecuteSqlRawAsync("""
+        ALTER TABLE "Events" ADD COLUMN IF NOT EXISTS "CoverImageUrl" character varying(500) NULL;
+        ALTER TABLE "Events" ADD COLUMN IF NOT EXISTS "CoverImageRequired" boolean NOT NULL DEFAULT FALSE;
+        """);
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();

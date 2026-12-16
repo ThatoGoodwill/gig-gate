@@ -21,6 +21,7 @@ public sealed class GigGateDb(DbContextOptions<GigGateDb> options) : DbContext(o
         {
             e.HasKey(x => x.Id);
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.CoverImageUrl).HasMaxLength(500);
             // Last line of defence: the database itself refuses an oversold event.
             e.ToTable(t =>
             {

@@ -4,10 +4,10 @@ using Microsoft.EntityFrameworkCore;
 namespace GigGate.Api.Application;
 
 public sealed record TierView(Guid Id, string Name, long PriceCents, int Available);
-public sealed record EventSummary(Guid Id, string Name, string Venue, string SalesStart, string SalesEnd);
+public sealed record EventSummary(Guid Id, string Name, string Venue, string SalesStart, string SalesEnd, string? CoverImageUrl);
 public sealed record EventDetail(
     Guid Id, string Name, string Description, string Venue, string SalesStart, string SalesEnd,
-    bool SalesOpen, IReadOnlyList<TierView> Tiers);
+    bool SalesOpen, IReadOnlyList<TierView> Tiers, string? CoverImageUrl);
 
 /// <summary>UC-005, UC-006. Public, read-only, and only ever shows published events (FR-015, FR-016).</summary>
 public sealed class DiscoveryService(GigGateDb db, TimeProvider clock)
@@ -18,10 +18,10 @@ public sealed class DiscoveryService(GigGateDb db, TimeProvider clock)
             .Where(e => e.IsPublished)
             .OrderBy(e => e.SalesStart)
             .Take(100)
-            .Select(e => new { e.Id, e.Name, e.Venue, e.SalesStart, e.SalesEnd })
+            .Select(e => new { e.Id, e.Name, e.Venue, e.SalesStart, e.SalesEnd, e.CoverImageUrl })
             .ToListAsync(ct);
 
-        return rows.Select(e => new EventSummary(e.Id, e.Name, e.Venue, SaTime.Format(e.SalesStart), SaTime.Format(e.SalesEnd))).ToList();
+        return rows.Select(e => new EventSummary(e.Id, e.Name, e.Venue, SaTime.Format(e.SalesStart), SaTime.Format(e.SalesEnd), e.CoverImageUrl)).ToList();
     }
 
     /// <returns>null when the event does not exist or is still a draft: drafts are invisible to the public.</returns>
@@ -43,6 +43,6 @@ public sealed class DiscoveryService(GigGateDb db, TimeProvider clock)
 
         var now = clock.GetUtcNow();
         return new EventDetail(ev.Id, ev.Name, ev.Description, ev.Venue,
-            SaTime.Format(ev.SalesStart), SaTime.Format(ev.SalesEnd), now >= ev.SalesStart && now < ev.SalesEnd, views);
+            SaTime.Format(ev.SalesStart), SaTime.Format(ev.SalesEnd), now >= ev.SalesStart && now < ev.SalesEnd, views, ev.CoverImageUrl);
     }
 }

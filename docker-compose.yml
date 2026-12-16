@@ -25,6 +25,9 @@ services:
       GigGate__WebhookSecret: ${WEBHOOK_SECRET:-giggate-local-webhook-secret}
       GigGate__QrSecret: ${QR_SECRET:-giggate-local-qr-secret}
       PaymentProvider__BaseUrl: http://mock-payments:8081
+      GigGate__UploadsPath: /app/uploads
+    volumes:
+      - giggate-event-images:/app/uploads
     ports:
       - "8080:8080"
     depends_on:
@@ -66,3 +69,4 @@ services:
 
 volumes:
   giggate-postgres:
+  giggate-event-images:

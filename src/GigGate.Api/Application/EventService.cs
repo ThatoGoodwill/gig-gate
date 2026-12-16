@@ -11,7 +11,7 @@ public sealed record CreateTierRequest(string? Name, long PriceCents, int Alloca
 public sealed record AddMemberRequest(string? Email, string? Role);
 
 public sealed record MemberView(Guid UserId, string DisplayName, string Email, string Role);
-public sealed record MyEventView(Guid EventId, string Name, string Role, bool IsPublished, string SalesStart);
+public sealed record MyEventView(Guid EventId, string Name, string Role, bool IsPublished, string SalesStart, string? CoverImageUrl);
 
 /// <summary>UC-002, UC-003, UC-004, UC-016. Every method checks event-level permission itself, so no caller can forget to.</summary>
 public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider clock)
@@ -41,7 +41,7 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
         var ev = new Event
         {
             Name = name, Description = description, Venue = venue, Capacity = req.Capacity,
-            SalesStart = start, SalesEnd = end, IsPublished = false, // new events are drafts (FR-007)
+            SalesStart = start, SalesEnd = end, IsPublished = false, CoverImageRequired = true, // new events are drafts and need artwork (FR-007)
         };
         db.Events.Add(ev);
         // The creator becomes an organiser in the same save: an event can never exist with nobody in charge.
@@ -91,6 +91,13 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
     {
         if (!await access.HasRoleAsync(eventId, userId, EventRole.Organiser, ct))
             return Result<bool>.Fail(FailureKind.Forbidden, NotOrganiser);
+
+        var imageState = await db.Events.AsNoTracking().Where(e => e.Id == eventId)
+            .Select(e => new { e.CoverImageRequired, e.CoverImageUrl }).SingleOrDefaultAsync(ct);
+        if (imageState is null)
+            return Result<bool>.Fail(FailureKind.NotFound, "Event not found.");
+        if (imageState.CoverImageRequired && string.IsNullOrWhiteSpace(imageState.CoverImageUrl))
+            return Result<bool>.Fail(FailureKind.Validation, "Upload an event cover image before publishing.");
 
         if (!await db.TicketTiers.AnyAsync(t => t.EventId == eventId, ct))
             return Result<bool>.Fail(FailureKind.Validation, "Add at least one ticket tier before publishing.");
@@ -154,9 +161,9 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
             join e in db.Events.AsNoTracking() on m.EventId equals e.Id
             where m.UserId == userId
             orderby e.SalesStart
-            select new { e.Id, e.Name, m.Role, e.IsPublished, e.SalesStart }).ToListAsync(ct);
+            select new { e.Id, e.Name, m.Role, e.IsPublished, e.SalesStart, e.CoverImageUrl }).ToListAsync(ct);
 
-        return rows.Select(r => new MyEventView(r.Id, r.Name, r.Role.ToString(), r.IsPublished, SaTime.Format(r.SalesStart))).ToList();
+        return rows.Select(r => new MyEventView(r.Id, r.Name, r.Role.ToString(), r.IsPublished, SaTime.Format(r.SalesStart), r.CoverImageUrl)).ToList();
     }
 
     private static bool TryParseRole(string? text, out EventRole role)
