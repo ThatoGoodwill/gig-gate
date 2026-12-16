@@ -22,7 +22,8 @@ public static class EventEndpoints
         routes.MapGet("/api/v1/event-images/{fileName}", (string fileName, IConfiguration configuration) =>
         {
             var extension = Path.GetExtension(fileName).ToLowerInvariant();
-            if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName), "N", out _))
+            if (fileName != Path.GetFileName(fileName) ||
+                !Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName), "N", out _))
                 return Results.NotFound();
             var contentType = extension switch
             {
