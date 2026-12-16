@@ -25,8 +25,8 @@ try {
   const page = await browser.newPage();
 
   await page.goto(baseUrl);
-  await page.getByRole("heading", { name: "Make room for good times." }).waitFor();
-  await page.getByText("No events published yet").waitFor();
+  await page.getByRole("heading", { name: /Find your people/ }).waitFor();
+  await page.getByRole("heading", { name: "The scene is warming up." }).waitFor();
 
   await page.goto(`${baseUrl}/login`);
   await page.getByRole("heading", { name: "Welcome back" }).waitFor();
