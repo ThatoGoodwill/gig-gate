@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
@@ -13,6 +14,7 @@ type EventDetail = {
   salesStart: string;
   salesEnd: string;
   salesOpen: boolean;
+  coverImageUrl?: string | null;
   tiers: { id: string; name: string; priceCents: number; available: number }[];
 };
 
@@ -32,6 +34,7 @@ export async function generateMetadata({ params }: { params: Promise<{ eventId: 
       description: event.description,
       siteName: "GigGate",
       type: "website",
+      ...(event.coverImageUrl ? { images: [event.coverImageUrl] } : {}),
     },
   };
 }
@@ -64,6 +67,7 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
       </header>
       <main className="shell event-detail">
         <Link href="/" className="back-link">← All events</Link>
+        {event.coverImageUrl && <div className="event-detail-cover"><Image src={event.coverImageUrl} alt={`${event.name} event cover`} fill priority sizes="100vw" className="event-cover-image" unoptimized /></div>}
         <div className="event-detail-grid">
           <section className="event-detail-copy">
             <span className="event-tag">{event.salesOpen ? "Tickets on sale" : "Sales closed"}</span>

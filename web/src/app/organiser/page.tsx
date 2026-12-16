@@ -9,7 +9,7 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-type MyEvent = { eventId: string; name: string; role: string; isPublished: boolean; salesStart: string };
+type MyEvent = { eventId: string; name: string; role: string; isPublished: boolean; salesStart: string; coverImageUrl?: string | null };
 
 export default async function OrganiserPage() {
   const token = (await cookies()).get("giggate_session")?.value;

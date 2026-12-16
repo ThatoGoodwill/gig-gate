@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, CalendarDays, MapPin, Sparkles, Ticket } from "lucide-react";
 import { formatSouthAfricanDate, getPublishedEvents } from "@/lib/events";
 
@@ -80,11 +81,17 @@ export default async function HomePage() {
               </div>
             ) : events.map((event, index) => (
               <Link className="event-card" href={`/events/${event.id}`} key={event.id}>
-                <div className={`event-card-art event-art-${index % 3}`} aria-hidden="true">
-                  <span className="event-art-kicker">GIGGATE PRESENTS</span>
-                  <span className="event-art-symbol"><Ticket size={43} strokeWidth={1.1} /></span>
-                  <span className="event-art-index">{String(index + 1).padStart(2, "0")}</span>
-                  <span className="event-art-bottom">LIVE EXPERIENCES</span>
+                <div className={`event-card-art event-art-${index % 3}`}>
+                  {event.coverImageUrl ? (
+                    <Image src={event.coverImageUrl} alt={`${event.name} event cover`} fill sizes="(max-width: 680px) 100vw, (max-width: 900px) 50vw, 33vw" className="event-cover-image" unoptimized />
+                  ) : (
+                    <>
+                      <span className="event-art-kicker">GIGGATE PRESENTS</span>
+                      <span className="event-art-symbol"><Ticket size={43} strokeWidth={1.1} /></span>
+                      <span className="event-art-index">{String(index + 1).padStart(2, "0")}</span>
+                      <span className="event-art-bottom">LIVE EXPERIENCES</span>
+                    </>
+                  )}
                 </div>
                 <div className="event-card-content">
                   <span className="event-tag"><span className="event-tag-dot" /> Tickets & event info</span>

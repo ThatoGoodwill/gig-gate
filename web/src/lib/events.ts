@@ -10,6 +10,7 @@ export type EventSummary = {
   venue: string;
   salesStart: string;
   salesEnd: string;
+  coverImageUrl?: string | null;
 };
 
 export async function getPublishedEvents(): Promise<EventSummary[]> {

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-type MyEvent = { eventId: string; name: string; role: string; isPublished: boolean; salesStart: string };
+type MyEvent = { eventId: string; name: string; role: string; isPublished: boolean; salesStart: string; coverImageUrl?: string | null };
 type Props = { initialEvents: MyEvent[] };
-type DialogState = "create" | "tier" | "staff" | null;
+type DialogState = "create" | "tier" | "staff" | "image" | null;
 
 export function OrganiserDashboard({ initialEvents }: Props) {
   const router = useRouter();
@@ -16,6 +17,9 @@ export function OrganiserDashboard({ initialEvents }: Props) {
   const [message, setMessage] = useState("");
   const [dialog, setDialog] = useState<DialogState>(null);
   const [activeEventId, setActiveEventId] = useState("");
+  const [coverPreview, setCoverPreview] = useState("");
+
+  useEffect(() => () => { if (coverPreview) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
 
   useEffect(() => {
     if (!dialog) return;
@@ -30,29 +34,62 @@ export function OrganiserDashboard({ initialEvents }: Props) {
     setError("");
     setMessage("");
     setActiveEventId(eventId);
+    setCoverPreview("");
     setDialog(next);
+  }
+
+  async function sendCoverImage(eventId: string, file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return await fetch(`/api/organiser/events/${eventId}/image`, { method: "POST", body: form });
+  }
+
+  async function refreshEvents() {
+    const refreshed = await fetch("/api/organiser/events", { cache: "no-store" });
+    if (refreshed.ok) setEvents(await refreshed.json() as MyEvent[]);
+    router.refresh();
   }
 
   async function createEvent(form: FormData) {
     setBusy(true); setError(""); setMessage("");
+    const coverImage = form.get("coverImage");
+    if (!(coverImage instanceof File) || coverImage.size === 0) { setError("Choose an event cover image before creating the event."); setBusy(false); return; }
+    if (coverImage.size > 5 * 1024 * 1024) { setError("The cover image must be 5 MB or smaller."); setBusy(false); return; }
     const salesStart = new Date(`${String(form.get("salesStart"))}+02:00`).toISOString();
     const salesEnd = new Date(`${String(form.get("salesEnd"))}+02:00`).toISOString();
     try {
       const response = await fetch("/api/organiser/events", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          name: form.get("name"), description: form.get("description") ?? "", venue: form.get("venue"),
-          capacity: Number(form.get("capacity")), salesStart, salesEnd,
-        }),
+        body: JSON.stringify({ name: form.get("name"), description: form.get("description") ?? "", venue: form.get("venue"), capacity: Number(form.get("capacity")), salesStart, salesEnd }),
       });
-      const body = await response.json();
-      if (!response.ok) { setError(body.detail ?? body.title ?? "Could not create the event."); return; }
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body?.id) { setError(body?.detail ?? body?.title ?? "Could not create the event."); return; }
+      const imageResponse = await sendCoverImage(String(body.id), coverImage);
+      await refreshEvents();
+      if (!imageResponse.ok) {
+        const imageError = await imageResponse.json().catch(() => null);
+        setActiveEventId(String(body.id)); setDialog("image");
+        setError(imageError?.detail ?? "The draft was created, but its image upload failed. Choose the image again.");
+        return;
+      }
       setDialog(null);
-      setMessage("Draft event created. Add a ticket tier before publishing.");
-      const refreshed = await fetch("/api/organiser/events", { cache: "no-store" });
-      if (refreshed.ok) setEvents(await refreshed.json() as MyEvent[]);
-      router.refresh();
+      setMessage("Draft event and cover image saved. Add a ticket tier before publishing.");
     } catch { setError("The event service could not be reached."); }
+    finally { setBusy(false); }
+  }
+
+  async function uploadCover(eventId: string, form: FormData) {
+    const file = form.get("coverImage");
+    if (!(file instanceof File) || file.size === 0) { setError("Choose an image to upload."); return; }
+    if (file.size > 5 * 1024 * 1024) { setError("The cover image must be 5 MB or smaller."); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await sendCoverImage(eventId, file);
+      const body = await response.json().catch(() => null);
+      if (!response.ok) { setError(body?.detail ?? body?.title ?? "Could not upload the cover image."); return; }
+      setEvents((current) => current.map((event) => event.eventId === eventId ? { ...event, coverImageUrl: body.coverImageUrl } : event));
+      setDialog(null); setMessage("Event cover image saved."); await refreshEvents();
+    } catch { setError("The image service could not be reached."); }
     finally { setBusy(false); }
   }
 
@@ -121,9 +158,9 @@ export function OrganiserDashboard({ initialEvents }: Props) {
             {events.map((event) => (
               <article className="organiser-event-card" key={event.eventId}>
                 <div className="organiser-event-heading">
-                  <div><span className={`event-tag ${event.isPublished ? "event-status-published" : ""}`}>{event.isPublished ? "Published" : "Draft"}</span><h3>{event.name}</h3><p>{event.role}</p></div>
+                  <div className="organiser-event-identity">{event.coverImageUrl && <Image src={event.coverImageUrl} alt="" width={76} height={58} className="organiser-event-thumb" unoptimized />}<div><span className={`event-tag ${event.isPublished ? "event-status-published" : ""}`}>{event.isPublished ? "Published" : "Draft"}</span><h3>{event.name}</h3><p>{event.role}</p></div></div>
                   <div className="organiser-card-actions">
-                    {event.isPublished ? <Link href={`/events/${event.eventId}`} className="secondary-button button-link">View event</Link> : <button className="primary-button" type="button" disabled={busy} onClick={() => publish(event.eventId)}>Publish</button>}
+                    {event.isPublished ? <Link href={`/events/${event.eventId}`} className="secondary-button button-link">View event</Link> : <><button className="secondary-button" type="button" disabled={busy} onClick={() => openDialog("image", event.eventId)}>{event.coverImageUrl ? "Change cover" : "＋ Cover image"}</button><button className="primary-button" type="button" disabled={busy || !event.coverImageUrl} onClick={() => publish(event.eventId)}>Publish</button></>}
                     <button className="secondary-button" type="button" onClick={() => openDialog("tier", event.eventId)} disabled={busy || event.isPublished}>＋ Ticket tier</button>
                     <button className="secondary-button" type="button" onClick={() => openDialog("staff", event.eventId)} disabled={busy}>＋ Staff</button>
                   </div>
@@ -141,7 +178,7 @@ export function OrganiserDashboard({ initialEvents }: Props) {
         <div className="compact-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setDialog(null); }}>
           <section className="compact-modal" role="dialog" aria-modal="true" aria-labelledby="organiser-dialog-title">
             <div className="compact-modal-header">
-              <div><span className="eyebrow">GIGGATE ORGANISER</span><h2 id="organiser-dialog-title">{dialog === "create" ? "Create an event" : dialog === "tier" ? "Add ticket tier" : "Assign event staff"}</h2><p>{dialog === "create" ? "Add the essentials. You can manage tickets after creating your draft." : dialog === "tier" ? "Set the ticket name, price and available allocation." : "Give a registered account access to this event."}</p></div>
+              <div><span className="eyebrow">GIGGATE ORGANISER</span><h2 id="organiser-dialog-title">{dialog === "create" ? "Create an event" : dialog === "tier" ? "Add ticket tier" : dialog === "image" ? "Event cover image" : "Assign event staff"}</h2><p>{dialog === "create" ? "Add the essentials and choose the image guests will see." : dialog === "tier" ? "Set the ticket name, price and available allocation." : dialog === "image" ? "Upload a JPEG, PNG or WebP image up to 5 MB." : "Give a registered account access to this event."}</p></div>
               <button className="compact-modal-close" type="button" aria-label="Close dialog" onClick={() => setDialog(null)} disabled={busy}>×</button>
             </div>
             {dialog === "create" && (
@@ -154,9 +191,17 @@ export function OrganiserDashboard({ initialEvents }: Props) {
                   <label className="form-field">Sales start (SAST)<input name="salesStart" type="datetime-local" required /></label>
                   <label className="form-field">Sales end (SAST)<input name="salesEnd" type="datetime-local" required /></label>
                 </div>
-                <p className="field-hint artwork-storage-note">Event background image uploads will appear here once persistent image storage is connected. Your draft and existing ticket flow remain unchanged.</p>
+                <label className="form-field">Event cover image (required)<input name="coverImage" type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => { const file = event.target.files?.[0]; setCoverPreview(file ? URL.createObjectURL(file) : ""); }} /><span className="field-hint">JPEG, PNG or WebP · maximum 5 MB</span></label>{coverPreview && <Image src={coverPreview} alt="Selected event cover preview" width={466} height={180} className="cover-image-preview" unoptimized />}
                 {error && <p className="form-error" role="alert">{error}</p>}
                 <div className="compact-modal-actions"><button className="secondary-button" type="button" onClick={() => setDialog(null)} disabled={busy}>Cancel</button><button className="primary-button" type="submit" disabled={busy}>{busy ? "Creating…" : "Create draft event"}</button></div>
+              </form>
+            )}
+            {dialog === "image" && (
+              <form action={(form) => uploadCover(activeEventId, form)} className="organiser-form compact-form">
+                <label className="form-field">Choose cover image<input name="coverImage" type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => { const file = event.target.files?.[0]; setCoverPreview(file ? URL.createObjectURL(file) : ""); }} /><span className="field-hint">JPEG, PNG or WebP · maximum 5 MB</span></label>
+                {coverPreview && <Image src={coverPreview} alt="Selected event cover preview" width={466} height={180} className="cover-image-preview" unoptimized />}
+                {error && <p className="form-error" role="alert">{error}</p>}
+                <div className="compact-modal-actions"><button className="secondary-button" type="button" onClick={() => setDialog(null)} disabled={busy}>Cancel</button><button className="primary-button" type="submit" disabled={busy}>{busy ? "Uploading…" : "Save cover image"}</button></div>
               </form>
             )}
             {dialog === "tier" && (
