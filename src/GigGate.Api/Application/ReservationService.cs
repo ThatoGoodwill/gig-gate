@@ -16,6 +16,7 @@ public sealed record ReserveResult(bool Ok, ReserveError Error, Guid? Reservatio
 public sealed class ReservationService(GigGateDb db)
 {
     public static readonly TimeSpan HoldDuration = TimeSpan.FromMinutes(10);
+    public const int MaximumTicketsPerReservation = 10;
 
     /// <summary>
     /// UC-007. Atomically takes <paramref name="quantity"/> tickets out of availability.
@@ -26,7 +27,8 @@ public sealed class ReservationService(GigGateDb db)
     public async Task<ReserveResult> ReserveAsync(
         Guid eventId, Guid tierId, Guid customerId, int quantity, DateTimeOffset now, CancellationToken ct = default)
     {
-        if (quantity <= 0) return ReserveResult.Fail(ReserveError.TierUnavailable);
+        if (quantity is < 1 or > MaximumTicketsPerReservation)
+            return ReserveResult.Fail(ReserveError.TierUnavailable);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
