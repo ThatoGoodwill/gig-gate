@@ -23,6 +23,15 @@ public sealed class Event
     public int Allocated { get; set; }
 }
 
+/// <summary>Durable event cover image bytes stored in PostgreSQL.</summary>
+public sealed class EventImage
+{
+    public string FileName { get; set; } = "";
+    public string ContentType { get; set; } = "";
+    public byte[] Data { get; set; } = [];
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 /// <summary>Roles belong to an event, not to a user: one person can organise Event A and scan doors at Event B.</summary>
 public enum EventRole { Organiser = 0, DoorStaff = 1 }
 
