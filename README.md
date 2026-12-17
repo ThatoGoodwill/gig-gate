@@ -7,7 +7,7 @@ The project is built for the Bitcube capstone brief. Money is stored as integer 
 ## Project status
 
 - ASP.NET Core 10 API with PostgreSQL and EF Core.
-- Ten-minute inventory holds with an expiry worker.
+- Ten-minute inventory holds with an expiry worker; all ticket tiers share event capacity and the API enforces a maximum of 10 tickets per order.
 - Signed mock-payment webhooks with idempotent processing and late-payment refunds.
 - Signed QR tickets and atomic single admission.
 - Next.js 16 frontend with public event discovery, organiser image uploads, homepage artwork, ticket checkout and door tools.
@@ -104,7 +104,7 @@ The frontend includes public event discovery and detail pages, registration and 
 ## Demo walkthrough
 
 1. Start the stack with `docker compose up --build` and open http://localhost:3000.
-2. Register an organiser account, open **Organise**, create an event with a future South African sales window and capacity, upload its JPEG/PNG/WebP cover image (up to 5 MB), add a ticket tier, then publish it.
+2. Register an organiser account, open **Organise**, create an event with a future South African sales window and total capacity, upload its JPEG/PNG/WebP cover image (up to 5 MB), add ticket tiers by name and price only, then publish it. GigGate shares capacity across all tiers; organisers do not allocate ticket quantities.
 3. Register a separate door-staff account. From the organiser dashboard, assign that account to the event with the **Door staff** role.
 4. In a separate browser/private window, register a customer account, open the published event, reserve tickets and continue to mock checkout.
 5. Open **My Tickets** after the provider webhook has been processed. Copy the signed entry code.
