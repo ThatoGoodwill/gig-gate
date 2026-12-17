@@ -82,6 +82,15 @@ using (var scope = app.Services.CreateScope())
     database.EnsureCreated();
     await database.ExecuteSqlRawAsync("""ALTER TABLE "Events" ADD COLUMN IF NOT EXISTS "CoverImageUrl" character varying(500) NULL;""");
     await database.ExecuteSqlRawAsync("""ALTER TABLE "Events" ADD COLUMN IF NOT EXISTS "CoverImageRequired" boolean NOT NULL DEFAULT FALSE;""");
+    // Additive schema update: EnsureCreated does not add tables to an existing database.
+    await database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS "EventImages" (
+            "FileName" character varying(64) NOT NULL PRIMARY KEY,
+            "ContentType" character varying(40) NOT NULL,
+            "Data" bytea NOT NULL,
+            "CreatedAt" timestamp with time zone NOT NULL
+        );
+        """);
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
