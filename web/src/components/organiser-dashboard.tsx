@@ -133,7 +133,7 @@ export function OrganiserDashboard({ initialEvents }: Props) {
       const response = await fetch("/api/organiser/tiers", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          eventId, name: form.get("tierName"), priceCents: Math.round(price * 100), allocation: Number(form.get("allocation")),
+          eventId, name: form.get("tierName"), priceCents: Math.round(price * 100),
         }),
       });
       const body = await response.json().catch(() => null);
@@ -236,7 +236,7 @@ export function OrganiserDashboard({ initialEvents }: Props) {
         <div className="compact-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setDialog(null); }}>
           <section className="compact-modal" role="dialog" aria-modal="true" aria-labelledby="organiser-dialog-title">
             <div className="compact-modal-header">
-              <div><span className="eyebrow">GIGGATE ORGANISER</span><h2 id="organiser-dialog-title">{dialog === "create" ? "Create an event" : dialog === "edit" ? "Edit event details" : dialog === "tier" ? "Add ticket tier" : dialog === "image" ? "Event cover image" : dialog === "delete" ? "Delete event?" : "Assign event staff"}</h2><p>{dialog === "create" ? "Add the essentials and choose the image guests will see." : dialog === "edit" ? "Update the event information and sales window." : dialog === "tier" ? "Set the ticket name, price and available allocation." : dialog === "image" ? "Upload a JPEG, PNG or WebP image up to 5 MB." : dialog === "delete" ? "Review this action before permanently removing the event." : "Give a registered account access to this event."}</p></div>
+              <div><span className="eyebrow">GIGGATE ORGANISER</span><h2 id="organiser-dialog-title">{dialog === "create" ? "Create an event" : dialog === "edit" ? "Edit event details" : dialog === "tier" ? "Add ticket tier" : dialog === "image" ? "Event cover image" : dialog === "delete" ? "Delete event?" : "Assign event staff"}</h2><p>{dialog === "create" ? "Add the essentials and choose the image guests will see." : dialog === "edit" ? "Update the event information and sales window." : dialog === "tier" ? "Set the ticket name and price. GigGate manages availability from the event capacity." : dialog === "image" ? "Upload a JPEG, PNG or WebP image up to 5 MB." : dialog === "delete" ? "Review this action before permanently removing the event." : "Give a registered account access to this event."}</p></div>
               <button className="compact-modal-close" type="button" aria-label="Close dialog" onClick={() => setDialog(null)} disabled={busy}>×</button>
             </div>
             {dialog === "create" && (
@@ -310,7 +310,7 @@ export function OrganiserDashboard({ initialEvents }: Props) {
             {dialog === "tier" && (
               <form action={(form) => addTier(activeEventId, form)} className="organiser-form compact-form">
                 <label className="form-field">Tier name<input name="tierName" required maxLength={100} placeholder="General admission" /></label>
-                <div className="compact-form-grid"><label className="form-field">Price (R)<input name="priceRand" type="number" min={0} step="0.01" required placeholder="150.00" /></label><label className="form-field">Allocation<input name="allocation" type="number" min={1} required placeholder="100" /></label></div>
+                <label className="form-field">Ticket price (R)<input name="priceRand" type="number" min={0} step="0.01" required placeholder="150.00" /></label><p className="field-hint">GigGate automatically manages ticket availability using the event total capacity. You do not need to allocate tickets to this tier.</p>
                 {error && <p className="form-error" role="alert">{error}</p>}
                 <div className="compact-modal-actions"><button className="secondary-button" type="button" onClick={() => setDialog(null)} disabled={busy}>Cancel</button><button className="primary-button" type="submit" disabled={busy}>{busy ? "Adding…" : "Add ticket tier"}</button></div>
               </form>
