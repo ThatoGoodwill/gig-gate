@@ -7,6 +7,7 @@ const schema = z.object({
   eventId: z.string().uuid(),
   name: z.string().trim().min(1).max(100),
   priceCents: z.number().int().min(0).max(100000000),
+  allocation: z.number().int().min(1).max(100000),
 });
 
 export async function POST(request: Request) {

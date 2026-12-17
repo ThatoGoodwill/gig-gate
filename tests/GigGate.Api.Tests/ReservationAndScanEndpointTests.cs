@@ -51,7 +51,7 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
         Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
 
         var tier = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers",
-            new { name = "General", priceCents = 2500L });
+            new { name = "General", priceCents = 2500L, allocation = capacity });
         Assert.Equal(HttpStatusCode.Created, tier.StatusCode);
 
         var published = await organiser.PostAsync($"/api/v1/events/{eventId}/publish", null);

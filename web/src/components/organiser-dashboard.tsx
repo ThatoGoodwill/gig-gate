@@ -129,11 +129,12 @@ export function OrganiserDashboard({ initialEvents }: Props) {
   async function addTier(eventId: string, form: FormData) {
     setBusy(true); setError(""); setMessage("");
     const price = Number(form.get("priceRand"));
+    const allocation = Number(form.get("allocation"));
     try {
       const response = await fetch("/api/organiser/tiers", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          eventId, name: form.get("tierName"), priceCents: Math.round(price * 100),
+          eventId, name: form.get("tierName"), priceCents: Math.round(price * 100), allocation,
         }),
       });
       const body = await response.json().catch(() => null);
@@ -310,7 +311,9 @@ export function OrganiserDashboard({ initialEvents }: Props) {
             {dialog === "tier" && (
               <form action={(form) => addTier(activeEventId, form)} className="organiser-form compact-form">
                 <label className="form-field">Tier name<input name="tierName" required maxLength={100} placeholder="General admission" /></label>
-                <label className="form-field">Ticket price (R)<input name="priceRand" type="number" min={0} step="0.01" required placeholder="150.00" /></label><p className="field-hint">GigGate automatically manages ticket availability using the event total capacity. You do not need to allocate tickets to this tier.</p>
+                <label className="form-field">Ticket price (R)<input name="priceRand" type="number" min={0} step="0.01" required placeholder="150.00" /></label>
+                <label className="form-field">Ticket allocation<input name="allocation" type="number" min={1} max={100000} step={1} required placeholder="50" /></label>
+                <p className="field-hint">Choose how many tickets belong to this tier. Combined tier allocations cannot exceed the event capacity.</p>
                 {error && <p className="form-error" role="alert">{error}</p>}
                 <div className="compact-modal-actions"><button className="secondary-button" type="button" onClick={() => setDialog(null)} disabled={busy}>Cancel</button><button className="primary-button" type="submit" disabled={busy}>{busy ? "Adding…" : "Add ticket tier"}</button></div>
               </form>

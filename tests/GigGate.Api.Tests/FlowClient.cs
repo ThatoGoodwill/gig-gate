@@ -34,7 +34,7 @@ public static class FlowClient
         upload.EnsureSuccessStatusCode();
 
         var tier = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers",
-            new { name = "General", priceCents });
+            new { name = "General", priceCents, allocation = capacity });
         tier.EnsureSuccessStatusCode();
         var tierId = (await tier.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 

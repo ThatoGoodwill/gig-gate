@@ -144,32 +144,34 @@ public sealed class AuthAndAuthorizationTests(PostgresFixture pg) : IAsyncLifeti
     // ---- ticket tiers (FR-010 to FR-014) ---------------------------------------------------------
 
     [Fact]
-    public async Task Ticket_tiers_define_prices_without_consuming_event_capacity()
+    public async Task Ticket_tier_allocations_cannot_exceed_event_capacity()
     {
         var organiser = await SignedIn("tiers@example.com");
         var eventId = await ApiTestClient.CreateEventAsync(organiser, capacity: 100);
 
         Assert.Equal(HttpStatusCode.Created, (await ApiTestClient.AddTierAsync(organiser, eventId, 60)).StatusCode);
-        Assert.Equal(HttpStatusCode.Created, (await ApiTestClient.AddTierAsync(organiser, eventId, 50)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await ApiTestClient.AddTierAsync(organiser, eventId, 50)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await ApiTestClient.AddTierAsync(organiser, eventId, 40)).StatusCode);
 
         await using var db = pg.CreateDb();
-        Assert.Equal(3, await db.TicketTiers.CountAsync(t => t.EventId == eventId));
-        Assert.Equal(0, (await db.Events.SingleAsync(e => e.Id == eventId)).Allocated);
+        Assert.Equal(2, await db.TicketTiers.CountAsync(t => t.EventId == eventId));
+        Assert.Equal(100, (await db.Events.SingleAsync(e => e.Id == eventId)).Allocated);
+        Assert.Equal(100, await db.TicketTiers.Where(t => t.EventId == eventId).SumAsync(t => t.Allocation));
     }
 
     [Fact]
-    public async Task Ten_concurrent_tier_creations_do_not_consume_shared_event_inventory()
+    public async Task Concurrent_tier_creations_cannot_overallocate_event_capacity()
     {
         var organiser = await SignedIn("race@example.com");
         var eventId = await ApiTestClient.CreateEventAsync(organiser, capacity: 100);
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => ApiTestClient.AddTierAsync(organiser, eventId, 20)));
 
-        Assert.All(responses, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+        Assert.Equal(5, responses.Count(response => response.StatusCode == HttpStatusCode.Created));
+        Assert.Equal(5, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
         await using var db = pg.CreateDb();
-        Assert.Equal(10, await db.TicketTiers.CountAsync(t => t.EventId == eventId));
-        Assert.Equal(0, (await db.Events.SingleAsync(e => e.Id == eventId)).Allocated);
+        Assert.Equal(5, await db.TicketTiers.CountAsync(t => t.EventId == eventId));
+        Assert.Equal(100, (await db.Events.SingleAsync(e => e.Id == eventId)).Allocated);
     }
 
     [Fact]
@@ -180,11 +182,13 @@ public sealed class AuthAndAuthorizationTests(PostgresFixture pg) : IAsyncLifeti
 
         var noName = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = " ", priceCents = 100 });
         var negativePrice = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "VIP", priceCents = -1 });
-        var priceOnlyTier = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "VIP", priceCents = 100 });
+        var missingAllocation = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "VIP", priceCents = 100 });
+        var validTier = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "VIP", priceCents = 100, allocation = 10 });
 
         Assert.Equal(HttpStatusCode.BadRequest, noName.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, negativePrice.StatusCode);
-        Assert.Equal(HttpStatusCode.Created, priceOnlyTier.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, missingAllocation.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, validTier.StatusCode);
     }
 
     // ---- publishing and public discovery (FR-007, FR-015, FR-016) ----------------------------------
@@ -208,7 +212,7 @@ public sealed class AuthAndAuthorizationTests(PostgresFixture pg) : IAsyncLifeti
         var detail = await anonymous.GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}");
         var tier = detail.GetProperty("tiers")[0];
         Assert.Equal(25000, tier.GetProperty("priceCents").GetInt64());
-        Assert.Equal(100, tier.GetProperty("available").GetInt32());
+        Assert.Equal(80, tier.GetProperty("available").GetInt32());
     }
 
     [Fact]

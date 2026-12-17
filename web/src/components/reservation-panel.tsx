@@ -528,9 +528,9 @@ export function ReservationPanel({
               onChange={(event) => setTierId(event.target.value)}
               required
             >
-              {availableTiers.map((tier) => (
-                <option key={tier.id} value={tier.id}>
-                  {tier.name} · {money(tier.priceCents)}
+              {tiers.map((tier) => (
+                <option key={tier.id} value={tier.id} disabled={tier.available <= 0}>
+                  {tier.name} · {money(tier.priceCents)}{tier.available <= 0 ? " · SOLD OUT" : ` · ${tier.available} available`}
                 </option>
               ))}
             </select>

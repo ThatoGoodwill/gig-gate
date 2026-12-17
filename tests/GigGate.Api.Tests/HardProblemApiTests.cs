@@ -42,17 +42,14 @@ public sealed class HardProblemApiTests(PostgresFixture pg) : IAsyncLifetime
     {
         var organiser = await SignedIn("organiser@example.com");
         var (eventId, tierId) = await FlowClient.PublishedEventAsync(organiser, Now, capacity: 10); // exactly ten left
-        var secondTierResponse = await organiser.PostAsJsonAsync(
-            $"/api/v1/events/{eventId}/tiers", new { name = "VIP", priceCents = 25000L });
-        Assert.Equal(HttpStatusCode.Created, secondTierResponse.StatusCode);
-        var secondTierId = (await secondTierResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        var tierIds = new[] { tierId, secondTierId };
+        // All fifty requests compete for the same tier's ten allocated tickets.
+        var tierIds = new[] { tierId };
 
         // Ten real signed-in customers, five requests each: fifty requests in flight at once.
-        // Requests are split across two price tiers to prove they share one event inventory pool.
+        // All requests target the same tier to prove its allocation cannot be oversold.
         var customers = await Task.WhenAll(Enumerable.Range(0, 10).Select(i => SignedIn($"customer{i}@example.com")));
 
-        var responses = await FlowClient.RaceAsync(50, i => FlowClient.ReserveAsync(customers[i % 10], eventId, tierIds[i % 2], 1));
+        var responses = await FlowClient.RaceAsync(50, i => FlowClient.ReserveAsync(customers[i % 10], eventId, tierIds[0], 1));
 
         Assert.Equal(10, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
         Assert.Equal(40, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));

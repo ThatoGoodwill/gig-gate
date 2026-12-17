@@ -8,7 +8,7 @@ namespace GigGate.Api.Application;
 public sealed record UpdateEventRequest(string? Name, string? Description, string? Venue, int Capacity, string? SalesStart, string? SalesEnd);
 public sealed record CreateEventRequest(
     string? Name, string? Description, string? Venue, int Capacity, string? SalesStart, string? SalesEnd);
-public sealed record CreateTierRequest(string? Name, long PriceCents);
+public sealed record CreateTierRequest(string? Name, long PriceCents, int Allocation);
 public sealed record AddMemberRequest(string? Email, string? Role);
 
 public sealed record MemberView(Guid UserId, string DisplayName, string Email, string Role);
@@ -76,16 +76,14 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
         var ev = await db.Events.SingleOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev is null)
             return Result<bool>.Fail(FailureKind.NotFound, "Event not found.");
-        if (req.Capacity < ev.Sold + ev.Held)
-            return Result<bool>.Fail(FailureKind.Conflict, "Capacity cannot be lower than tickets already sold or active reservations.");
+        if (req.Capacity < ev.Sold + ev.Held || req.Capacity < ev.Allocated)
+            return Result<bool>.Fail(FailureKind.Conflict, "Capacity cannot be lower than tickets already sold, held, or allocated.");
 
         ev.Name = name;
         ev.Description = description;
         ev.Venue = venue;
         ev.Capacity = req.Capacity;
-        // Legacy allocation totals no longer control inventory, but keep the
-        // historical column inside its database check constraint.
-        ev.Allocated = Math.Min(ev.Allocated, req.Capacity);
+        // Keep existing tier allocations intact; capacity cannot be reduced below them.
         ev.SalesStart = start;
         ev.SalesEnd = end;
         await db.SaveChangesAsync(ct);
@@ -139,25 +137,37 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
             return Result<Guid>.Fail(FailureKind.Validation, "name is required (max 100 characters).");
         if (req.PriceCents is < 0 or > 100_000_000)
             return Result<Guid>.Fail(FailureKind.Validation, "priceCents must be a whole number of cents between 0 and 100000000.");
-        var eventCapacity = await db.Events.AsNoTracking()
-            .Where(e => e.Id == eventId)
-            .Select(e => (int?)e.Capacity)
-            .SingleOrDefaultAsync(ct);
-        if (eventCapacity is null)
-            return Result<Guid>.Fail(FailureKind.NotFound, "Event not found.");
+        if (req.Allocation is < 1 or > 100_000)
+            return Result<Guid>.Fail(FailureKind.Validation, "allocation must be a whole number between 1 and 100000.");
 
-        // Ticket tiers define prices and names only. Event capacity is the shared inventory.
-        // Allocation remains populated for compatibility with existing database rows.
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var allocated = await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE "Events"
+               SET "Allocated" = "Allocated" + {req.Allocation}
+             WHERE "Id" = {eventId}
+               AND "Allocated" + {req.Allocation} <= "Capacity"
+               AND "Allocated" + {req.Allocation} >= "Sold" + "Held"
+            """, ct);
+
+        if (allocated == 0)
+        {
+            await tx.RollbackAsync(ct);
+            var exists = await db.Events.AsNoTracking().AnyAsync(e => e.Id == eventId, ct);
+            return exists
+                ? Result<Guid>.Fail(FailureKind.Conflict, "Ticket allocations cannot exceed the event capacity.")
+                : Result<Guid>.Fail(FailureKind.NotFound, "Event not found.");
+        }
+
         var tier = new TicketTier
         {
             EventId = eventId,
             Name = name,
             PriceCents = req.PriceCents,
-            Allocation = eventCapacity.Value
+            Allocation = req.Allocation
         };
         db.TicketTiers.Add(tier);
         await db.SaveChangesAsync(ct);
-
+        await tx.CommitAsync(ct);
         return Result<Guid>.Success(tier.Id);
     }
 
