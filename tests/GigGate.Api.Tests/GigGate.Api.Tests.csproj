@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\GigGate.Api\GigGate.Api.csproj" />
+    <ProjectReference Include="..\..\src\GigGate.MockPayments\GigGate.MockPayments.csproj" />
   </ItemGroup>
 
 </Project>
