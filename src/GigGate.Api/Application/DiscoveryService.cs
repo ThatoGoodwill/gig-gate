@@ -38,7 +38,7 @@ public sealed class DiscoveryService(GigGateDb db, TimeProvider clock)
         var eventRoom = ev.Capacity - ev.Sold - ev.Held;
         var views = tiers
             .Select(t => new TierView(t.Id, t.Name, t.PriceCents,
-                Math.Max(0, Math.Min(t.Allocation - t.Sold - t.Held, eventRoom)))) // a tier can never promise more than the venue has left
+                Math.Max(0, eventRoom))) // a tier can never promise more than the venue has left
             .ToList();
 
         var now = clock.GetUtcNow();
