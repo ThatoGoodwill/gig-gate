@@ -8,7 +8,7 @@ namespace GigGate.Api.Application;
 public sealed record UpdateEventRequest(string? Name, string? Description, string? Venue, int Capacity, string? SalesStart, string? SalesEnd);
 public sealed record CreateEventRequest(
     string? Name, string? Description, string? Venue, int Capacity, string? SalesStart, string? SalesEnd);
-public sealed record CreateTierRequest(string? Name, long PriceCents, int Allocation);
+public sealed record CreateTierRequest(string? Name, long PriceCents);
 public sealed record AddMemberRequest(string? Email, string? Role);
 
 public sealed record MemberView(Guid UserId, string DisplayName, string Email, string Role);
@@ -76,8 +76,8 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
         var ev = await db.Events.SingleOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev is null)
             return Result<bool>.Fail(FailureKind.NotFound, "Event not found.");
-        if (req.Capacity < ev.Allocated || req.Capacity < ev.Sold + ev.Held)
-            return Result<bool>.Fail(FailureKind.Conflict, "Capacity cannot be lower than existing ticket allocations, sales or active reservations.");
+        if (req.Capacity < ev.Sold + ev.Held)
+            return Result<bool>.Fail(FailureKind.Conflict, "Capacity cannot be lower than tickets already sold or active reservations.");
 
         ev.Name = name;
         ev.Description = description;
@@ -136,28 +136,24 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
             return Result<Guid>.Fail(FailureKind.Validation, "name is required (max 100 characters).");
         if (req.PriceCents is < 0 or > 100_000_000)
             return Result<Guid>.Fail(FailureKind.Validation, "priceCents must be a whole number of cents between 0 and 100000000.");
-        if (req.Allocation < 1)
-            return Result<Guid>.Fail(FailureKind.Validation, "allocation must be at least 1.");
+        var eventCapacity = await db.Events.AsNoTracking()
+            .Where(e => e.Id == eventId)
+            .Select(e => (int?)e.Capacity)
+            .SingleOrDefaultAsync(ct);
+        if (eventCapacity is null)
+            return Result<Guid>.Fail(FailureKind.NotFound, "Event not found.");
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-
-        // Claim the capacity first. Two organisers adding tiers at the same moment cannot both fit (FR-012, BR-002).
-        var claimed = await db.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE "Events"
-               SET "Allocated" = "Allocated" + {req.Allocation}
-             WHERE "Id" = {eventId} AND "Allocated" + {req.Allocation} <= "Capacity"
-            """, ct);
-        if (claimed == 0)
+        // Ticket tiers define prices and names only. Event capacity is the shared inventory.
+        // Allocation remains populated for compatibility with existing database rows.
+        var tier = new TicketTier
         {
-            await tx.RollbackAsync(ct);
-            return Result<Guid>.Fail(FailureKind.Conflict, "Tier allocations would exceed the event capacity.");
-        }
-
-        // Prices are fixed once a tier exists, so a completed purchase can never be repriced (FR-014).
-        var tier = new TicketTier { EventId = eventId, Name = name, PriceCents = req.PriceCents, Allocation = req.Allocation };
+            EventId = eventId,
+            Name = name,
+            PriceCents = req.PriceCents,
+            Allocation = eventCapacity.Value
+        };
         db.TicketTiers.Add(tier);
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
 
         return Result<Guid>.Success(tier.Id);
     }
