@@ -50,7 +50,8 @@ public sealed class ReservationService(GigGateDb db)
 
         var tierRows = await db.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE "TicketTiers"
-               SET "Held" = "Held" + {quantity}
+               SET "Held" = "Held" + {quantity},
+                   "Allocation" = (SELECT "Capacity" FROM "Events" WHERE "Id" = {eventId})
              WHERE "Id" = {tierId}
                AND "EventId" = {eventId}
                AND "IsActive"
