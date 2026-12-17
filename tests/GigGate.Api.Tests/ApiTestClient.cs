@@ -30,7 +30,18 @@ public static class ApiTestClient
             capacity, salesStart = start, salesEnd = end,
         });
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var eventId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        // New events require artwork before publishing. Give API integration scenarios a tiny valid PNG.
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=");
+        using var image = new ByteArrayContent(png);
+        image.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        using var form = new MultipartFormDataContent();
+        form.Add(image, "file", "test-cover.png");
+        var upload = await organiser.PostAsync($"/api/v1/events/{eventId}/image", form);
+        upload.EnsureSuccessStatusCode();
+
+        return eventId;
     }
 
     public static Task<HttpResponseMessage> AddTierAsync(HttpClient client, Guid eventId, int allocation, long priceCents = 15000) =>

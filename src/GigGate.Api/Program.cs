@@ -6,6 +6,7 @@ using GigGate.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,9 +35,18 @@ builder.Services.AddScoped<EventAccess>();
 builder.Services.AddScoped<EventService>();
 builder.Services.AddScoped<DiscoveryService>();
 builder.Services.AddScoped<ReservationService>();
+builder.Services.AddScoped<CheckoutService>();
+builder.Services.AddScoped<CustomerTicketService>();
+builder.Services.AddScoped<CustomerTicketEmailService>();
+builder.Services.AddScoped<TicketImageRenderer>();
 builder.Services.AddScoped<PaymentWebhookService>();
 builder.Services.AddScoped<ExpiryService>();
 builder.Services.AddScoped<ScanService>();
+builder.Services.AddHttpClient("payments", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["PaymentProvider:BaseUrl"] ?? "http://localhost:8081");
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 builder.Services.AddHostedService<ExpiryWorker>();
 
 builder.Services
@@ -55,6 +65,7 @@ builder.Services
         };
     });
 builder.Services.AddAuthorization();
+builder.Services.AddOpenApi();
 
 // Every error, including bare 401/403/404 and unhandled exceptions, becomes application/problem+json with the correlation id.
 builder.Services.AddProblemDetails(options =>
@@ -66,8 +77,21 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    // TODO: replace with migrations once the model settles.
-    scope.ServiceProvider.GetRequiredService<GigGateDb>().Database.EnsureCreated();
+    var database = scope.ServiceProvider.GetRequiredService<GigGateDb>().Database;
+    // EnsureCreated preserves the existing local database. Additive IF NOT EXISTS statements
+    // bring databases created before event artwork support up to the current model safely.
+    database.EnsureCreated();
+    await database.ExecuteSqlRawAsync("""ALTER TABLE "Events" ADD COLUMN IF NOT EXISTS "CoverImageUrl" character varying(500) NULL;""");
+    await database.ExecuteSqlRawAsync("""ALTER TABLE "Events" ADD COLUMN IF NOT EXISTS "CoverImageRequired" boolean NOT NULL DEFAULT FALSE;""");
+    // Additive schema update: EnsureCreated does not add tables to an existing database.
+    await database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS "EventImages" (
+            "FileName" character varying(64) NOT NULL PRIMARY KEY,
+            "ContentType" character varying(40) NOT NULL,
+            "Data" bytea NOT NULL,
+            "CreatedAt" timestamp with time zone NOT NULL
+        );
+        """);
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
@@ -79,6 +103,10 @@ app.UseAuthorization();
 app.MapGet("/api/v1/health", () => Results.Ok(new { status = "ok" }));
 app.MapAuth();
 app.MapEvents();
+app.MapReservations();
+app.MapCheckout();
+app.MapCustomerTickets();
+app.MapScanning();
 
 app.MapPost("/api/v1/webhooks/payments", async (
     HttpContext http, PaymentWebhookService webhooks, TimeProvider clock, CancellationToken ct) =>
@@ -98,6 +126,10 @@ app.MapPost("/api/v1/webhooks/payments", async (
         _ => Results.Ok(new { status = result.Status.ToString().ToLowerInvariant(), outcome = result.Outcome }),
     };
 });
+
+// OpenAPI is served as JSON; Scalar provides the interactive API reference.
+app.MapOpenApi();
+app.MapScalarApiReference();
 
 app.Run();
 
