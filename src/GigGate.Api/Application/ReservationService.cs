@@ -54,7 +54,6 @@ public sealed class ReservationService(GigGateDb db)
              WHERE "Id" = {tierId}
                AND "EventId" = {eventId}
                AND "IsActive"
-               AND "Sold" + "Held" + {quantity} <= "Allocation"
             """, ct);
 
         if (tierRows == 0)
