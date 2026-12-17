@@ -42,11 +42,14 @@ public sealed class HardProblemApiTests(PostgresFixture pg) : IAsyncLifetime
     {
         var organiser = await SignedIn("organiser@example.com");
         var (eventId, tierId) = await FlowClient.PublishedEventAsync(organiser, Now, capacity: 10); // exactly ten left
+        // All fifty requests compete for the same tier's ten allocated tickets.
+        var tierIds = new[] { tierId };
 
         // Ten real signed-in customers, five requests each: fifty requests in flight at once.
+        // All requests target the same tier to prove its allocation cannot be oversold.
         var customers = await Task.WhenAll(Enumerable.Range(0, 10).Select(i => SignedIn($"customer{i}@example.com")));
 
-        var responses = await FlowClient.RaceAsync(50, i => FlowClient.ReserveAsync(customers[i % 10], eventId, tierId, 1));
+        var responses = await FlowClient.RaceAsync(50, i => FlowClient.ReserveAsync(customers[i % 10], eventId, tierIds[0], 1));
 
         Assert.Equal(10, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
         Assert.Equal(40, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
@@ -57,6 +60,7 @@ public sealed class HardProblemApiTests(PostgresFixture pg) : IAsyncLifetime
         var ev = await db.Events.AsNoTracking().SingleAsync(e => e.Id == eventId);
         Assert.Equal(10, ev.Held);
         Assert.Equal(0, ev.Sold);
+        Assert.Equal(10, await db.TicketTiers.Where(t => t.EventId == eventId).SumAsync(t => t.Held));
         Assert.Equal(10, await db.Reservations.CountAsync(r => r.EventId == eventId));
 
         // The public event page tells the same story.

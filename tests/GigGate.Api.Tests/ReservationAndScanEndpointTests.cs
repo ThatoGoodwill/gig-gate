@@ -27,7 +27,7 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
     private Task<HttpClient> SignedIn(string email, string name = "Test User") =>
         ApiTestClient.SignedInAsync(_factory, email, name);
 
-    private async Task<(Guid EventId, Guid TierId)> PublishedEventAsync(HttpClient organiser)
+    private async Task<(Guid EventId, Guid TierId)> PublishedEventAsync(HttpClient organiser, int capacity = 20)
     {
         var now = DateTimeOffset.UtcNow;
         var created = await organiser.PostAsJsonAsync("/api/v1/events", new
@@ -35,15 +35,23 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
             name = "GigGate Endpoint Test",
             description = "Integration test event",
             venue = "Community Hall",
-            capacity = 20,
+            capacity,
             salesStart = now.AddHours(-1).ToString("O"),
             salesEnd = now.AddHours(1).ToString("O"),
         });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var eventId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=");
+        using var image = new ByteArrayContent(png);
+        image.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        using var form = new MultipartFormDataContent();
+        form.Add(image, "file", "test-cover.png");
+        var upload = await organiser.PostAsync($"/api/v1/events/{eventId}/image", form);
+        Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
+
         var tier = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers",
-            new { name = "General", priceCents = 2500L, allocation = 20 });
+            new { name = "General", priceCents = 2500L, allocation = capacity });
         Assert.Equal(HttpStatusCode.Created, tier.StatusCode);
 
         var published = await organiser.PostAsync($"/api/v1/events/{eventId}/publish", null);
@@ -80,6 +88,66 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
     }
 
     [Fact]
+    public async Task Cancelling_reservation_releases_last_ticket_for_another_customer()
+    {
+        var organiser = await SignedIn("organiser@example.com");
+        var customerA = await SignedIn("customer-a@example.com");
+        var customerB = await SignedIn("customer-b@example.com");
+        var (eventId, tierId) = await PublishedEventAsync(organiser, capacity: 1);
+
+        var firstReservation = await customerA.PostAsJsonAsync(
+            $"/api/v1/events/{eventId}/reservations",
+            new { tierId, quantity = 1 });
+
+        Assert.Equal(HttpStatusCode.Created, firstReservation.StatusCode);
+        var firstBody = await firstReservation.Content.ReadFromJsonAsync<JsonElement>();
+        var reservationId = firstBody.GetProperty("reservationId").GetGuid();
+
+        var blocked = await customerB.PostAsJsonAsync(
+            $"/api/v1/events/{eventId}/reservations",
+            new { tierId, quantity = 1 });
+
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+
+        var cancelled = await customerA.DeleteAsync(
+            $"/api/v1/reservations/{reservationId}");
+
+        Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+
+        await using (var db = pg.CreateDb())
+        {
+            var ev = await db.Events.AsNoTracking().SingleAsync(e => e.Id == eventId);
+            var tier = await db.TicketTiers.AsNoTracking().SingleAsync(t => t.Id == tierId);
+            var reservation = await db.Reservations.AsNoTracking()
+                .SingleAsync(r => r.Id == reservationId);
+
+            Assert.Equal(0, ev.Held);
+            Assert.Equal(0, tier.Held);
+            Assert.Equal(ReservationStatus.Cancelled, reservation.Status);
+        }
+
+        var secondReservation = await customerB.PostAsJsonAsync(
+            $"/api/v1/events/{eventId}/reservations",
+            new { tierId, quantity = 1 });
+
+        Assert.Equal(HttpStatusCode.Created, secondReservation.StatusCode);
+
+        var repeatedCancellation = await customerA.DeleteAsync(
+            $"/api/v1/reservations/{reservationId}");
+
+        Assert.Equal(HttpStatusCode.Conflict, repeatedCancellation.StatusCode);
+
+        await using var finalDb = pg.CreateDb();
+        var finalEvent = await finalDb.Events.AsNoTracking()
+            .SingleAsync(e => e.Id == eventId);
+        var finalTier = await finalDb.TicketTiers.AsNoTracking()
+            .SingleAsync(t => t.Id == tierId);
+
+        Assert.Equal(1, finalEvent.Held);
+        Assert.Equal(1, finalTier.Held);
+    }
+
+    [Fact]
     public async Task Reservation_endpoint_requires_authentication_and_rejects_invalid_quantity()
     {
         var organiser = await SignedIn("organiser@example.com");
@@ -90,9 +158,12 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
             new { tierId, quantity = 1 });
         var invalid = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/reservations",
             new { tierId, quantity = 0 });
+        var overLimit = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/reservations",
+            new { tierId, quantity = 11 });
 
         Assert.Equal(HttpStatusCode.Unauthorized, unauthorised.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, overLimit.StatusCode);
     }
 
     [Fact]

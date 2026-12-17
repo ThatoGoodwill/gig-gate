@@ -14,6 +14,7 @@ public sealed class GigGateDb(DbContextOptions<GigGateDb> options) : DbContext(o
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<User> Users => Set<User>();
     public DbSet<EventMember> EventMembers => Set<EventMember>();
+    public DbSet<EventImage> EventImages => Set<EventImage>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -21,12 +22,21 @@ public sealed class GigGateDb(DbContextOptions<GigGateDb> options) : DbContext(o
         {
             e.HasKey(x => x.Id);
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.CoverImageUrl).HasMaxLength(500);
             // Last line of defence: the database itself refuses an oversold event.
             e.ToTable(t =>
             {
                 t.HasCheckConstraint("ck_events_capacity", "\"Sold\" + \"Held\" <= \"Capacity\" AND \"Sold\" >= 0 AND \"Held\" >= 0");
                 t.HasCheckConstraint("ck_events_allocated", "\"Allocated\" >= 0 AND \"Allocated\" <= \"Capacity\"");
             });
+        });
+
+        b.Entity<EventImage>(i =>
+        {
+            i.HasKey(x => x.FileName);
+            i.Property(x => x.FileName).HasMaxLength(64);
+            i.Property(x => x.ContentType).HasMaxLength(40).IsRequired();
+            i.Property(x => x.Data).IsRequired();
         });
 
         b.Entity<User>(u =>

@@ -24,6 +24,15 @@ public static class FlowClient
         created.EnsureSuccessStatusCode();
         var eventId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
+        // Publishing now requires an event cover. Supply a tiny valid PNG for integration scenarios.
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=");
+        using var image = new ByteArrayContent(png);
+        image.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        using var form = new MultipartFormDataContent();
+        form.Add(image, "file", "test-cover.png");
+        var upload = await organiser.PostAsync($"/api/v1/events/{eventId}/image", form);
+        upload.EnsureSuccessStatusCode();
+
         var tier = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers",
             new { name = "General", priceCents, allocation = capacity });
         tier.EnsureSuccessStatusCode();

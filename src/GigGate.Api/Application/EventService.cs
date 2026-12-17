@@ -5,13 +5,14 @@ using Npgsql;
 
 namespace GigGate.Api.Application;
 
+public sealed record UpdateEventRequest(string? Name, string? Description, string? Venue, int Capacity, string? SalesStart, string? SalesEnd);
 public sealed record CreateEventRequest(
     string? Name, string? Description, string? Venue, int Capacity, string? SalesStart, string? SalesEnd);
 public sealed record CreateTierRequest(string? Name, long PriceCents, int Allocation);
 public sealed record AddMemberRequest(string? Email, string? Role);
 
 public sealed record MemberView(Guid UserId, string DisplayName, string Email, string Role);
-public sealed record MyEventView(Guid EventId, string Name, string Role, bool IsPublished, string SalesStart);
+public sealed record MyEventView(Guid EventId, string Name, string Role, bool IsPublished, string SalesStart, string? CoverImageUrl, string Description, string Venue, int Capacity, string SalesEnd);
 
 /// <summary>UC-002, UC-003, UC-004, UC-016. Every method checks event-level permission itself, so no caller can forget to.</summary>
 public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider clock)
@@ -41,7 +42,7 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
         var ev = new Event
         {
             Name = name, Description = description, Venue = venue, Capacity = req.Capacity,
-            SalesStart = start, SalesEnd = end, IsPublished = false, // new events are drafts (FR-007)
+            SalesStart = start, SalesEnd = end, IsPublished = false, CoverImageRequired = true, // new events are drafts and need artwork (FR-007)
         };
         db.Events.Add(ev);
         // The creator becomes an organiser in the same save: an event can never exist with nobody in charge.
@@ -49,6 +50,81 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
         await db.SaveChangesAsync(ct);
 
         return Result<Guid>.Success(ev.Id);
+    }
+
+
+    public async Task<Result<bool>> UpdateAsync(Guid eventId, Guid userId, UpdateEventRequest req, CancellationToken ct = default)
+    {
+        if (!await access.HasRoleAsync(eventId, userId, EventRole.Organiser, ct))
+            return Result<bool>.Fail(FailureKind.Forbidden, NotOrganiser);
+
+        var name = req.Name?.Trim();
+        var venue = req.Venue?.Trim();
+        var description = req.Description?.Trim() ?? "";
+
+        if (string.IsNullOrEmpty(name) || name.Length > 200)
+            return Result<bool>.Fail(FailureKind.Validation, "name is required (max 200 characters).");
+        if (string.IsNullOrEmpty(venue) || venue.Length > 200)
+            return Result<bool>.Fail(FailureKind.Validation, "venue is required (max 200 characters).");
+        if (description.Length > 4000)
+            return Result<bool>.Fail(FailureKind.Validation, "description is too long (max 4000 characters).");
+        if (req.Capacity is < 1 or > 100_000)
+            return Result<bool>.Fail(FailureKind.Validation, "capacity must be between 1 and 100000.");
+        if (!SaTime.TryParse(req.SalesStart, out var start) || !SaTime.TryParse(req.SalesEnd, out var end) || end <= start)
+            return Result<bool>.Fail(FailureKind.Validation, "Provide valid sales dates. The end must be after the start.");
+
+        var ev = await db.Events.SingleOrDefaultAsync(e => e.Id == eventId, ct);
+        if (ev is null)
+            return Result<bool>.Fail(FailureKind.NotFound, "Event not found.");
+        if (req.Capacity < ev.Sold + ev.Held || req.Capacity < ev.Allocated)
+            return Result<bool>.Fail(FailureKind.Conflict, "Capacity cannot be lower than tickets already sold, held, or allocated.");
+
+        ev.Name = name;
+        ev.Description = description;
+        ev.Venue = venue;
+        ev.Capacity = req.Capacity;
+        // Keep existing tier allocations intact; capacity cannot be reduced below them.
+        ev.SalesStart = start;
+        ev.SalesEnd = end;
+        await db.SaveChangesAsync(ct);
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<bool>> DeleteAsync(Guid eventId, Guid userId, CancellationToken ct = default)
+    {
+        if (!await access.HasRoleAsync(eventId, userId, EventRole.Organiser, ct))
+            return Result<bool>.Fail(FailureKind.Forbidden, NotOrganiser);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var ev = await db.Events.AsNoTracking().SingleOrDefaultAsync(e => e.Id == eventId, ct);
+        if (ev is null)
+            return Result<bool>.Fail(FailureKind.NotFound, "Event not found.");
+
+        // Preserve all customer and financial history. Never hard-delete an event
+        // that has issued tickets, payments or refunds, even if no ticket remains.
+        var hasFinancialHistory =
+            await db.Payments.AnyAsync(p => db.Reservations.Any(r => r.EventId == eventId && r.Id == p.ReservationId), ct) ||
+            await db.Refunds.AnyAsync(r => db.Reservations.Any(x => x.EventId == eventId && x.Id == r.ReservationId), ct);
+
+        if (ev.Sold > 0 || await db.Tickets.AnyAsync(t => t.EventId == eventId, ct) || hasFinancialHistory)
+            return Result<bool>.Fail(FailureKind.Conflict, "This event has ticket or payment history and cannot be permanently deleted. Stop sales instead.");
+
+        // Remove dependent records in a transaction. User accounts and webhook idempotency records remain.
+        await db.Refunds.Where(r => db.Reservations.Any(x => x.EventId == eventId && x.Id == r.ReservationId)).ExecuteDeleteAsync(ct);
+        await db.Payments.Where(p => db.Reservations.Any(x => x.EventId == eventId && x.Id == p.ReservationId)).ExecuteDeleteAsync(ct);
+        await db.Reservations.Where(r => r.EventId == eventId).ExecuteDeleteAsync(ct);
+        await db.TicketTiers.Where(t => t.EventId == eventId).ExecuteDeleteAsync(ct);
+        await db.EventMembers.Where(m => m.EventId == eventId).ExecuteDeleteAsync(ct);
+
+        if (!string.IsNullOrWhiteSpace(ev.CoverImageUrl))
+        {
+            var fileName = ev.CoverImageUrl[(ev.CoverImageUrl.LastIndexOf('/') + 1)..];
+            await db.EventImages.Where(i => i.FileName == fileName).ExecuteDeleteAsync(ct);
+        }
+
+        await db.Events.Where(e => e.Id == eventId).ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result<bool>.Success(true);
     }
 
     public async Task<Result<Guid>> AddTierAsync(Guid eventId, Guid userId, CreateTierRequest req, CancellationToken ct = default)
@@ -61,29 +137,37 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
             return Result<Guid>.Fail(FailureKind.Validation, "name is required (max 100 characters).");
         if (req.PriceCents is < 0 or > 100_000_000)
             return Result<Guid>.Fail(FailureKind.Validation, "priceCents must be a whole number of cents between 0 and 100000000.");
-        if (req.Allocation < 1)
-            return Result<Guid>.Fail(FailureKind.Validation, "allocation must be at least 1.");
+        if (req.Allocation is < 1 or > 100_000)
+            return Result<Guid>.Fail(FailureKind.Validation, "allocation must be a whole number between 1 and 100000.");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-
-        // Claim the capacity first. Two organisers adding tiers at the same moment cannot both fit (FR-012, BR-002).
-        var claimed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+        var allocated = await db.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE "Events"
                SET "Allocated" = "Allocated" + {req.Allocation}
-             WHERE "Id" = {eventId} AND "Allocated" + {req.Allocation} <= "Capacity"
+             WHERE "Id" = {eventId}
+               AND "Allocated" + {req.Allocation} <= "Capacity"
+               AND "Allocated" + {req.Allocation} >= "Sold" + "Held"
             """, ct);
-        if (claimed == 0)
+
+        if (allocated == 0)
         {
             await tx.RollbackAsync(ct);
-            return Result<Guid>.Fail(FailureKind.Conflict, "Tier allocations would exceed the event capacity.");
+            var exists = await db.Events.AsNoTracking().AnyAsync(e => e.Id == eventId, ct);
+            return exists
+                ? Result<Guid>.Fail(FailureKind.Conflict, "Ticket allocations cannot exceed the event capacity.")
+                : Result<Guid>.Fail(FailureKind.NotFound, "Event not found.");
         }
 
-        // Prices are fixed once a tier exists, so a completed purchase can never be repriced (FR-014).
-        var tier = new TicketTier { EventId = eventId, Name = name, PriceCents = req.PriceCents, Allocation = req.Allocation };
+        var tier = new TicketTier
+        {
+            EventId = eventId,
+            Name = name,
+            PriceCents = req.PriceCents,
+            Allocation = req.Allocation
+        };
         db.TicketTiers.Add(tier);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-
         return Result<Guid>.Success(tier.Id);
     }
 
@@ -91,6 +175,13 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
     {
         if (!await access.HasRoleAsync(eventId, userId, EventRole.Organiser, ct))
             return Result<bool>.Fail(FailureKind.Forbidden, NotOrganiser);
+
+        var imageState = await db.Events.AsNoTracking().Where(e => e.Id == eventId)
+            .Select(e => new { e.CoverImageRequired, e.CoverImageUrl }).SingleOrDefaultAsync(ct);
+        if (imageState is null)
+            return Result<bool>.Fail(FailureKind.NotFound, "Event not found.");
+        if (imageState.CoverImageRequired && string.IsNullOrWhiteSpace(imageState.CoverImageUrl))
+            return Result<bool>.Fail(FailureKind.Validation, "Upload an event cover image before publishing.");
 
         if (!await db.TicketTiers.AnyAsync(t => t.EventId == eventId, ct))
             return Result<bool>.Fail(FailureKind.Validation, "Add at least one ticket tier before publishing.");
@@ -154,9 +245,11 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
             join e in db.Events.AsNoTracking() on m.EventId equals e.Id
             where m.UserId == userId
             orderby e.SalesStart
-            select new { e.Id, e.Name, m.Role, e.IsPublished, e.SalesStart }).ToListAsync(ct);
+            select new { e.Id, e.Name, m.Role, e.IsPublished, e.SalesStart, e.CoverImageUrl, e.Description, e.Venue, e.Capacity, e.SalesEnd }).ToListAsync(ct);
 
-        return rows.Select(r => new MyEventView(r.Id, r.Name, r.Role.ToString(), r.IsPublished, SaTime.Format(r.SalesStart))).ToList();
+        return rows.Select(r => new MyEventView(
+            r.Id, r.Name, r.Role.ToString(), r.IsPublished, SaTime.Format(r.SalesStart),
+            r.CoverImageUrl, r.Description, r.Venue, r.Capacity, SaTime.Format(r.SalesEnd))).ToList();
     }
 
     private static bool TryParseRole(string? text, out EventRole role)

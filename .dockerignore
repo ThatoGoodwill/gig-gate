@@ -1,0 +1,10 @@
+**/bin
+**/obj
+**/node_modules
+**/.next
+**/coverage
+.git
+.github
+.env
+.env.*
+!.env.example

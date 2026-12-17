@@ -144,7 +144,7 @@ public sealed class AuthAndAuthorizationTests(PostgresFixture pg) : IAsyncLifeti
     // ---- ticket tiers (FR-010 to FR-014) ---------------------------------------------------------
 
     [Fact]
-    public async Task Tier_allocations_can_never_add_up_to_more_than_the_capacity()
+    public async Task Ticket_tier_allocations_cannot_exceed_event_capacity()
     {
         var organiser = await SignedIn("tiers@example.com");
         var eventId = await ApiTestClient.CreateEventAsync(organiser, capacity: 100);
@@ -152,20 +152,26 @@ public sealed class AuthAndAuthorizationTests(PostgresFixture pg) : IAsyncLifeti
         Assert.Equal(HttpStatusCode.Created, (await ApiTestClient.AddTierAsync(organiser, eventId, 60)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await ApiTestClient.AddTierAsync(organiser, eventId, 50)).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await ApiTestClient.AddTierAsync(organiser, eventId, 40)).StatusCode);
+
+        await using var db = pg.CreateDb();
+        Assert.Equal(2, await db.TicketTiers.CountAsync(t => t.EventId == eventId));
+        Assert.Equal(100, (await db.Events.SingleAsync(e => e.Id == eventId)).Allocated);
+        Assert.Equal(100, await db.TicketTiers.Where(t => t.EventId == eventId).SumAsync(t => t.Allocation));
     }
 
     [Fact]
-    public async Task Ten_organisers_racing_to_add_tiers_cannot_overshoot_the_capacity()
+    public async Task Concurrent_tier_creations_cannot_overallocate_event_capacity()
     {
         var organiser = await SignedIn("race@example.com");
         var eventId = await ApiTestClient.CreateEventAsync(organiser, capacity: 100);
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => ApiTestClient.AddTierAsync(organiser, eventId, 20)));
 
-        Assert.Equal(5, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
-        Assert.Equal(5, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal(5, responses.Count(response => response.StatusCode == HttpStatusCode.Created));
+        Assert.Equal(5, responses.Count(response => response.StatusCode == HttpStatusCode.Conflict));
         await using var db = pg.CreateDb();
-        Assert.Equal(100, await db.TicketTiers.Where(t => t.EventId == eventId).SumAsync(t => t.Allocation));
+        Assert.Equal(5, await db.TicketTiers.CountAsync(t => t.EventId == eventId));
+        Assert.Equal(100, (await db.Events.SingleAsync(e => e.Id == eventId)).Allocated);
     }
 
     [Fact]
@@ -174,13 +180,15 @@ public sealed class AuthAndAuthorizationTests(PostgresFixture pg) : IAsyncLifeti
         var organiser = await SignedIn("validate@example.com");
         var eventId = await ApiTestClient.CreateEventAsync(organiser);
 
-        var noName = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = " ", priceCents = 100, allocation = 5 });
-        var negativePrice = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "VIP", priceCents = -1, allocation = 5 });
-        var zeroAllocation = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "VIP", priceCents = 100, allocation = 0 });
+        var noName = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = " ", priceCents = 100 });
+        var negativePrice = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "VIP", priceCents = -1 });
+        var missingAllocation = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "VIP", priceCents = 100 });
+        var validTier = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "VIP", priceCents = 100, allocation = 10 });
 
         Assert.Equal(HttpStatusCode.BadRequest, noName.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, negativePrice.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, zeroAllocation.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, missingAllocation.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, validTier.StatusCode);
     }
 
     // ---- publishing and public discovery (FR-007, FR-015, FR-016) ----------------------------------
@@ -205,6 +213,40 @@ public sealed class AuthAndAuthorizationTests(PostgresFixture pg) : IAsyncLifeti
         var tier = detail.GetProperty("tiers")[0];
         Assert.Equal(25000, tier.GetProperty("priceCents").GetInt64());
         Assert.Equal(80, tier.GetProperty("available").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_new_event_cannot_be_published_until_its_cover_image_is_uploaded()
+    {
+        var organiser = await SignedIn("cover-required@example.com");
+        var created = await organiser.PostAsJsonAsync("/api/v1/events", new
+        {
+            name = "Cover Required", description = "Artwork test", venue = "Community Hall", capacity = 50,
+            salesStart = "2026-12-20T18:00", salesEnd = "2026-12-21T02:00",
+        });
+        created.EnsureSuccessStatusCode();
+        var eventId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, (await ApiTestClient.AddTierAsync(organiser, eventId, 50)).StatusCode);
+
+        var withoutImage = await organiser.PostAsync($"/api/v1/events/{eventId}/publish", null);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutImage.StatusCode);
+
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2sAAAAASUVORK5CYII=");
+        using var image = new ByteArrayContent(png);
+        image.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        using var form = new MultipartFormDataContent();
+        form.Add(image, "file", "cover.png");
+        var uploaded = await organiser.PostAsync($"/api/v1/events/{eventId}/image", form);
+        Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await organiser.PostAsync($"/api/v1/events/{eventId}/publish", null)).StatusCode);
+        var detail = await _factory.CreateClient().GetFromJsonAsync<JsonElement>($"/api/v1/events/{eventId}");
+        var coverUrl = detail.GetProperty("coverImageUrl").GetString()!;
+        Assert.Contains("/api/event-images/", coverUrl);
+        var imagePath = coverUrl.Replace("/api/event-images/", "/api/v1/event-images/", StringComparison.Ordinal);
+        using var imageResponse = await _factory.CreateClient().GetAsync(imagePath);
+        Assert.Equal(HttpStatusCode.OK, imageResponse.StatusCode);
+        Assert.Equal("image/png", imageResponse.Content.Headers.ContentType?.MediaType);
     }
 
     // ---- South African time (FR-009, NFR-025, BR-012) ----------------------------------------------

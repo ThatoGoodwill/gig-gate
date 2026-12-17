@@ -37,6 +37,8 @@ builder.Services.AddScoped<DiscoveryService>();
 builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<CheckoutService>();
 builder.Services.AddScoped<CustomerTicketService>();
+builder.Services.AddScoped<CustomerTicketEmailService>();
+builder.Services.AddScoped<TicketImageRenderer>();
 builder.Services.AddScoped<PaymentWebhookService>();
 builder.Services.AddScoped<ExpiryService>();
 builder.Services.AddScoped<ScanService>();
@@ -75,8 +77,21 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    // TODO: replace with migrations once the model settles.
-    scope.ServiceProvider.GetRequiredService<GigGateDb>().Database.EnsureCreated();
+    var database = scope.ServiceProvider.GetRequiredService<GigGateDb>().Database;
+    // EnsureCreated preserves the existing local database. Additive IF NOT EXISTS statements
+    // bring databases created before event artwork support up to the current model safely.
+    database.EnsureCreated();
+    await database.ExecuteSqlRawAsync("""ALTER TABLE "Events" ADD COLUMN IF NOT EXISTS "CoverImageUrl" character varying(500) NULL;""");
+    await database.ExecuteSqlRawAsync("""ALTER TABLE "Events" ADD COLUMN IF NOT EXISTS "CoverImageRequired" boolean NOT NULL DEFAULT FALSE;""");
+    // Additive schema update: EnsureCreated does not add tables to an existing database.
+    await database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS "EventImages" (
+            "FileName" character varying(64) NOT NULL PRIMARY KEY,
+            "ContentType" character varying(40) NOT NULL,
+            "Data" bytea NOT NULL,
+            "CreatedAt" timestamp with time zone NOT NULL
+        );
+        """);
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
