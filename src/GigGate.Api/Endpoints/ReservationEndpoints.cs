@@ -29,7 +29,7 @@ public static class ReservationEndpoints
                     ReserveError.EventNotFound => (StatusCodes.Status404NotFound, "Event not found", "The event is not published or does not exist."),
                     ReserveError.SalesClosed => (StatusCodes.Status409Conflict, "Sales are closed", "Tickets cannot be reserved outside the sales window."),
                     ReserveError.SoldOut => (StatusCodes.Status409Conflict, "Tickets unavailable", "The requested quantity is no longer available."),
-                    ReserveError.TierUnavailable => (StatusCodes.Status400BadRequest, "Invalid reservation", "Quantity must be greater than zero."),
+                    ReserveError.TierUnavailable => (StatusCodes.Status400BadRequest, "Invalid reservation", "Quantity must be between 1 and 10 tickets per reservation."),
                     _ => (StatusCodes.Status500InternalServerError, "Unexpected error", (string?)null),
                 };
                 return ApiResults.Problem(http, status, title, detail);
