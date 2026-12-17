@@ -19,21 +19,49 @@ public static class EventEndpoints
                 : ApiResults.Problem(http, StatusCodes.Status404NotFound, "Not found", "No published event has that id."));
 
         // Public image reads use opaque, server-generated names; uploads are organiser-only.
-        routes.MapGet("/api/v1/event-images/{fileName}", (string fileName, IConfiguration configuration) =>
+        routes.MapGet("/api/v1/event-images/{fileName}", async (
+            string fileName, HttpContext http, GigGateDb db, IConfiguration configuration, CancellationToken ct) =>
         {
             var extension = Path.GetExtension(fileName).ToLowerInvariant();
             if (fileName != Path.GetFileName(fileName) ||
                 !Guid.TryParseExact(Path.GetFileNameWithoutExtension(fileName), "N", out _))
+            {
+                http.Response.Headers.CacheControl = "no-store";
                 return Results.NotFound();
+            }
             var contentType = extension switch
             {
                 ".jpg" => "image/jpeg", ".png" => "image/png", ".webp" => "image/webp", _ => null,
             };
-            if (contentType is null) return Results.NotFound();
+            if (contentType is null)
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                return Results.NotFound();
+            }
+
+            var stored = await db.EventImages.AsNoTracking()
+                .Where(i => i.FileName == fileName)
+                .Select(i => new { i.ContentType, i.Data })
+                .FirstOrDefaultAsync(ct);
+            if (stored is not null)
+            {
+                http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                return Results.Bytes(stored.Data, stored.ContentType);
+            }
+
+            // Backward compatibility for uploads created before ADR 0006.
             var root = configuration["GigGate:UploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "uploads");
-            var path = Path.Combine(root, fileName);
-            if (!File.Exists(path)) return Results.NotFound();
-            return Results.File(path, contentType, enableRangeProcessing: true);
+            var legacyPath = Path.Combine(root, fileName);
+            if (File.Exists(legacyPath))
+            {
+                http.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                return Results.File(legacyPath, contentType, enableRangeProcessing: true);
+            }
+
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.NotFound();
         }).AllowAnonymous();
 
         // Everything below needs a signed-in user; the event-level role is then checked inside the service.
@@ -52,7 +80,7 @@ public static class EventEndpoints
 
         secured.MapPost("/events/{eventId:guid}/image", async (
             Guid eventId, HttpRequest request, HttpContext http, EventAccess access, GigGateDb db,
-            IConfiguration configuration, CancellationToken ct) =>
+            TimeProvider time, CancellationToken ct) =>
         {
             if (!await access.HasRoleAsync(eventId, http.User.UserId(), EventRole.Organiser, ct))
                 return ApiResults.Problem(http, StatusCodes.Status403Forbidden, "Forbidden", "Only an organiser can upload this event image.");
@@ -75,17 +103,39 @@ public static class EventEndpoints
                 return ApiResults.Problem(http, StatusCodes.Status400BadRequest, "Invalid image", "Use a valid JPEG, PNG or WebP image.");
 
             var fileName = $"{Guid.NewGuid():N}{extension}";
-            var root = configuration["GigGate:UploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "uploads");
-            Directory.CreateDirectory(root);
-            await File.WriteAllBytesAsync(Path.Combine(root, fileName), bytes, ct);
             var imageUrl = $"/api/event-images/{fileName}";
+            var contentType = extension switch { ".jpg" => "image/jpeg", ".png" => "image/png", _ => "image/webp" };
+
+            // Keep the image row and event URL in the same transaction.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            var previousUrl = await db.Events.Where(e => e.Id == eventId)
+                .Select(e => e.CoverImageUrl).FirstOrDefaultAsync(ct);
+            if (previousUrl is null && !await db.Events.AnyAsync(e => e.Id == eventId, ct))
+                return ApiResults.Problem(http, StatusCodes.Status404NotFound, "Not found", "Event not found.");
+
+            db.EventImages.Add(new EventImage
+            {
+                FileName = fileName,
+                ContentType = contentType,
+                Data = bytes,
+                CreatedAt = time.GetUtcNow(),
+            });
+            await db.SaveChangesAsync(ct);
+
             var updated = await db.Events.Where(e => e.Id == eventId)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(e => e.CoverImageUrl, imageUrl), ct);
             if (updated == 0)
             {
-                File.Delete(Path.Combine(root, fileName));
+                await transaction.RollbackAsync(ct);
                 return ApiResults.Problem(http, StatusCodes.Status404NotFound, "Not found", "Event not found.");
             }
+
+            var previousName = previousUrl is null ? null : previousUrl[(previousUrl.LastIndexOf('/') + 1)..];
+            if (!string.IsNullOrEmpty(previousName) &&
+                Guid.TryParseExact(Path.GetFileNameWithoutExtension(previousName), "N", out _))
+                await db.EventImages.Where(i => i.FileName == previousName).ExecuteDeleteAsync(ct);
+
+            await transaction.CommitAsync(ct);
             return Results.Ok(new { coverImageUrl = imageUrl });
         }).DisableAntiforgery();
 
