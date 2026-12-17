@@ -44,7 +44,7 @@ Services:
 - Scalar API reference: http://localhost:8080/scalar/v1
 - Mock payment provider health: http://localhost:8081/health
 
-Event cover images are stored in the separate `giggate-event-images` Docker volume; the PostgreSQL volume is unchanged. The checked-in `.env.example` contains local-only development secrets. Replace every secret with a strong, unique value before sharing the environment or deploying it. Never commit `.env`.
+New event cover uploads are stored as binary data in PostgreSQL's `EventImages` table. Docker Compose retains the separate `giggate-event-images` volume at `/app/uploads` only as a legacy filesystem fallback for older images; new uploads do not depend on that volume. The PostgreSQL volume therefore contains both relational records and new image bytes. Back up the database volume to preserve uploaded artwork. The checked-in `.env.example` contains local-only development secrets. Replace every secret with a strong, unique value before sharing the environment or deploying it. Never commit `.env`.
 
 Stop the services:
 
@@ -131,6 +131,8 @@ All application routes are prefixed with `/api/v1`.
 | GET/POST | `/events/{eventId}/members` | Event organiser | List or assign event-scoped staff |
 | POST | `/events/{eventId}/reservations` | Signed in | Create a ten-minute ticket hold |
 | POST | `/reservations/{reservationId}/checkout` | Reservation owner | Start mock-provider checkout |
+| GET | `/reservations/{reservationId}/payment-status/{providerReference}` | Reservation owner | Read mock-provider status while waiting for the verified webhook |
+| GET | `/me/tickets/page` | Signed in | Search, filter and paginate the current user's tickets |
 | GET | `/me/tickets` | Signed in | List the current user's issued tickets |
 | POST | `/events/{eventId}/scan` | Assigned door staff | Verify and admit a signed QR ticket |
 | POST | `/webhooks/payments` | Signed provider signature | Process a payment webhook |
@@ -176,4 +178,10 @@ Run the proofs with `dotnet test tests/GigGate.Api.Tests --configuration Release
 - PR #3 – reservation and door API: https://github.com/ThatoGoodwill/gig-gate/pull/3
 - PR #4 – frontend: https://github.com/ThatoGoodwill/gig-gate/pull/4
 
-Add the deployed demo URL here after a public environment has been deployed and verified. Do not label a local URL as a live proof.
+- Live web application: https://giggate-web.onrender.com
+- API health: https://giggate-api.onrender.com/api/v1/health
+- OpenAPI contract: https://giggate-api.onrender.com/openapi/v1.json
+- Interactive API reference: https://giggate-api.onrender.com/scalar/v1
+- Mock payment provider health: https://giggate-mock-payments.onrender.com/health
+
+The deployed mock payment provider is for demonstration only; it is not a real payment processor.
