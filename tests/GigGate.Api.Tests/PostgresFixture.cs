@@ -27,7 +27,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     {
         await using var db = CreateDb();
         await db.Database.ExecuteSqlRawAsync(
-            "TRUNCATE \"Events\", \"TicketTiers\", \"Reservations\", \"Payments\", \"Refunds\", \"WebhookEvents\", \"Tickets\"");
+            "TRUNCATE \"Events\", \"TicketTiers\", \"Reservations\", \"Payments\", \"Refunds\", \"WebhookEvents\", \"Tickets\", \"Users\", \"EventMembers\"");
     }
 
     /// <summary>A fresh context per call: each parallel request gets its own connection, like real HTTP requests.</summary>

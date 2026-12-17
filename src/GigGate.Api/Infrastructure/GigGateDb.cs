@@ -12,6 +12,8 @@ public sealed class GigGateDb(DbContextOptions<GigGateDb> options) : DbContext(o
     public DbSet<Refund> Refunds => Set<Refund>();
     public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<EventMember> EventMembers => Set<EventMember>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -20,7 +22,25 @@ public sealed class GigGateDb(DbContextOptions<GigGateDb> options) : DbContext(o
             e.HasKey(x => x.Id);
             e.Property(x => x.Name).HasMaxLength(200).IsRequired();
             // Last line of defence: the database itself refuses an oversold event.
-            e.ToTable(t => t.HasCheckConstraint("ck_events_capacity", "\"Sold\" + \"Held\" <= \"Capacity\" AND \"Sold\" >= 0 AND \"Held\" >= 0"));
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("ck_events_capacity", "\"Sold\" + \"Held\" <= \"Capacity\" AND \"Sold\" >= 0 AND \"Held\" >= 0");
+                t.HasCheckConstraint("ck_events_allocated", "\"Allocated\" >= 0 AND \"Allocated\" <= \"Capacity\"");
+            });
+        });
+
+        b.Entity<User>(u =>
+        {
+            u.HasKey(x => x.Id);
+            u.Property(x => x.Email).HasMaxLength(254).IsRequired();
+            u.HasIndex(x => x.Email).IsUnique();
+            u.Property(x => x.DisplayName).HasMaxLength(80).IsRequired();
+        });
+
+        b.Entity<EventMember>(m =>
+        {
+            m.HasKey(x => new { x.EventId, x.UserId, x.Role });
+            m.HasIndex(x => x.UserId);
         });
 
         b.Entity<TicketTier>(t =>

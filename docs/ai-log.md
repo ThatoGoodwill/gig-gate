@@ -15,4 +15,5 @@ I used an AI assistant (Claude) while building GigGate. This log records what I 
 2. **Test fixture compiled against the wrong xunit major version.** The assistant wrote an `IAsyncLifetime` returning `ValueTask` (xunit v3) while referencing xunit 2.x (`Task`). Caught on review and fixed.
 3. **`TreatWarningsAsErrors` on code the assistant could not compile.** Removed so unrelated warnings cannot block the build; revisit once the build is green.
 4. **Tests shared one database with no cleanup.** Two tests failed in CI (expected 12 released, got 13; expected 1, got 13) because the expiry sweep correctly released a leftover hold created by another test. The production code was right; the tests lacked isolation. Fixed by truncating all tables before each test.
-5. *(add your own: something you rejected, and why)*
+5. **Test factory that would have removed the web server.** The assistant's first draft of the API test factory removed every hosted service to silence the expiry sweeper, but the web server itself is a hosted service, so every request would have failed. Caught while reviewing before pushing; it now removes only the sweeper.
+6. *(add your own: something you rejected, and why)*
