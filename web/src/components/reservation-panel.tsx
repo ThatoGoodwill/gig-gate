@@ -48,7 +48,7 @@ export function ReservationPanel({
   salesOpen,
   isSignedIn,
 }: Props) {
-  const [tierId, setTierId] = useState(tiers[0]?.id ?? "");
+  const [tierId, setTierId] = useState(tiers.find((tier) => tier.available > 0)?.id ?? tiers[0]?.id ?? "");
   const [quantity, setQuantity] = useState(1);
   const [hold, setHold] = useState<Hold | null>(null);
   const [providerReference, setProviderReference] = useState("");
