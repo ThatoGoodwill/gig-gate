@@ -44,6 +44,6 @@ public static class ApiTestClient
         return eventId;
     }
 
-    public static Task<HttpResponseMessage> AddTierAsync(HttpClient client, Guid eventId, int allocation, long priceCents = 15000) =>
-        client.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "General", priceCents, allocation });
+    public static Task<HttpResponseMessage> AddTierAsync(HttpClient client, Guid eventId, int _legacyAllocation, long priceCents = 15000) =>
+        client.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers", new { name = "General", priceCents });
 }
