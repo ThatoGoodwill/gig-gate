@@ -78,6 +78,21 @@ public static class EventEndpoints
                 : ApiResults.Fail(http, result.Kind, result.Message);
         });
 
+
+        secured.MapPut("/events/{eventId:guid}", async (
+            Guid eventId, UpdateEventRequest req, HttpContext http, EventService events, CancellationToken ct) =>
+        {
+            var result = await events.UpdateAsync(eventId, http.User.UserId(), req, ct);
+            return result.Ok ? Results.NoContent() : ApiResults.Fail(http, result.Kind, result.Message);
+        });
+
+        secured.MapDelete("/events/{eventId:guid}", async (
+            Guid eventId, HttpContext http, EventService events, CancellationToken ct) =>
+        {
+            var result = await events.DeleteAsync(eventId, http.User.UserId(), ct);
+            return result.Ok ? Results.NoContent() : ApiResults.Fail(http, result.Kind, result.Message);
+        });
+
         secured.MapPost("/events/{eventId:guid}/image", async (
             Guid eventId, HttpRequest request, HttpContext http, EventAccess access, GigGateDb db,
             TimeProvider time, CancellationToken ct) =>

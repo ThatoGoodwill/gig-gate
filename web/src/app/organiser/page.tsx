@@ -8,7 +8,7 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-type MyEvent = { eventId: string; name: string; role: string; isPublished: boolean; salesStart: string; coverImageUrl?: string | null };
+type MyEvent = { eventId: string; name: string; role: string; isPublished: boolean; salesStart: string; salesEnd: string; description: string; venue: string; capacity: number; coverImageUrl?: string | null };
 
 export default async function OrganiserPage() {
   const token = (await cookies()).get("giggate_session")?.value;

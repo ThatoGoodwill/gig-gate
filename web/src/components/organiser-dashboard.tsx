@@ -5,9 +5,9 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-type MyEvent = { eventId: string; name: string; role: string; isPublished: boolean; salesStart: string; coverImageUrl?: string | null };
+type MyEvent = { eventId: string; name: string; role: string; isPublished: boolean; salesStart: string; salesEnd: string; description: string; venue: string; capacity: number; coverImageUrl?: string | null };
 type Props = { initialEvents: MyEvent[] };
-type DialogState = "create" | "tier" | "staff" | "image" | null;
+type DialogState = "create" | "edit" | "tier" | "staff" | "image" | "delete" | null;
 
 export function OrganiserDashboard({ initialEvents }: Props) {
   const router = useRouter();
@@ -18,6 +18,7 @@ export function OrganiserDashboard({ initialEvents }: Props) {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [activeEventId, setActiveEventId] = useState("");
   const [coverPreview, setCoverPreview] = useState("");
+  const activeEvent = events.find((event) => event.eventId === activeEventId);
 
   useEffect(() => () => { if (coverPreview) URL.revokeObjectURL(coverPreview); }, [coverPreview]);
 
@@ -78,6 +79,38 @@ export function OrganiserDashboard({ initialEvents }: Props) {
     finally { setBusy(false); }
   }
 
+  async function updateEvent(eventId: string, form: FormData) {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const salesStart = new Date(`${String(form.get("salesStart"))}+02:00`).toISOString();
+      const salesEnd = new Date(`${String(form.get("salesEnd"))}+02:00`).toISOString();
+      const response = await fetch(`/api/organiser/events/${eventId}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: form.get("name"),
+          description: form.get("description") ?? "",
+          venue: form.get("venue"),
+          capacity: Number(form.get("capacity")),
+          salesStart,
+          salesEnd,
+        }),
+      });
+      const body = response.status === 204 ? null : await response.json().catch(() => null);
+      if (!response.ok) {
+        setError(body?.detail ?? body?.title ?? "Could not update the event.");
+        return;
+      }
+      setDialog(null);
+      setMessage("Event details updated successfully.");
+      await refreshEvents();
+    } catch {
+      setError("The event service could not be reached.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function uploadCover(eventId: string, form: FormData) {
     const file = form.get("coverImage");
     if (!(file instanceof File) || file.size === 0) { setError("Choose an image to upload."); return; }
@@ -127,6 +160,29 @@ export function OrganiserDashboard({ initialEvents }: Props) {
     finally { setBusy(false); }
   }
 
+  async function deleteEvent(eventId: string) {
+    const event = events.find((item) => item.eventId === eventId);
+    if (!event) return;
+
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const response = await fetch(`/api/organiser/events/${eventId}`, { method: "DELETE" });
+      const body = response.status === 204 ? null : await response.json().catch(() => null);
+      if (!response.ok) {
+        setError(body?.detail ?? body?.title ?? "Could not delete the event.");
+        return;
+      }
+      setEvents((current) => current.filter((item) => item.eventId !== eventId));
+      setDialog(null);
+      setMessage("Event deleted.");
+      router.refresh();
+    } catch {
+      setError("The event service could not be reached.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function publish(eventId: string) {
     setBusy(true); setError(""); setMessage("");
     try {
@@ -163,6 +219,8 @@ export function OrganiserDashboard({ initialEvents }: Props) {
                     {event.isPublished ? <Link href={`/events/${event.eventId}`} className="secondary-button button-link">View event</Link> : <button className="primary-button" type="button" disabled={busy || !event.coverImageUrl} onClick={() => publish(event.eventId)}>Publish</button>}<button className="secondary-button" type="button" disabled={busy} onClick={() => openDialog("image", event.eventId)}>{event.coverImageUrl ? "Change cover" : "＋ Cover image"}</button>
                     <button className="secondary-button" type="button" onClick={() => openDialog("tier", event.eventId)} disabled={busy || event.isPublished}>＋ Ticket tier</button>
                     <button className="secondary-button" type="button" onClick={() => openDialog("staff", event.eventId)} disabled={busy}>＋ Staff</button>
+                    {event.role === "Organiser" && <button className="secondary-button" type="button" onClick={() => openDialog("edit", event.eventId)} disabled={busy}>Edit</button>}
+                    {event.role === "Organiser" && <button className="secondary-button" type="button" onClick={() => openDialog("delete", event.eventId)} disabled={busy}>Delete</button>}
                   </div>
                 </div>
               </article>
@@ -178,7 +236,7 @@ export function OrganiserDashboard({ initialEvents }: Props) {
         <div className="compact-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setDialog(null); }}>
           <section className="compact-modal" role="dialog" aria-modal="true" aria-labelledby="organiser-dialog-title">
             <div className="compact-modal-header">
-              <div><span className="eyebrow">GIGGATE ORGANISER</span><h2 id="organiser-dialog-title">{dialog === "create" ? "Create an event" : dialog === "tier" ? "Add ticket tier" : dialog === "image" ? "Event cover image" : "Assign event staff"}</h2><p>{dialog === "create" ? "Add the essentials and choose the image guests will see." : dialog === "tier" ? "Set the ticket name, price and available allocation." : dialog === "image" ? "Upload a JPEG, PNG or WebP image up to 5 MB." : "Give a registered account access to this event."}</p></div>
+              <div><span className="eyebrow">GIGGATE ORGANISER</span><h2 id="organiser-dialog-title">{dialog === "create" ? "Create an event" : dialog === "edit" ? "Edit event details" : dialog === "tier" ? "Add ticket tier" : dialog === "image" ? "Event cover image" : dialog === "delete" ? "Delete event?" : "Assign event staff"}</h2><p>{dialog === "create" ? "Add the essentials and choose the image guests will see." : dialog === "edit" ? "Update the event information and sales window." : dialog === "tier" ? "Set the ticket name, price and available allocation." : dialog === "image" ? "Upload a JPEG, PNG or WebP image up to 5 MB." : dialog === "delete" ? "Review this action before permanently removing the event." : "Give a registered account access to this event."}</p></div>
               <button className="compact-modal-close" type="button" aria-label="Close dialog" onClick={() => setDialog(null)} disabled={busy}>×</button>
             </div>
             {dialog === "create" && (
@@ -194,6 +252,51 @@ export function OrganiserDashboard({ initialEvents }: Props) {
                 <label className="form-field">Event cover image (required)<input name="coverImage" type="file" accept="image/jpeg,image/png,image/webp" required onChange={(event) => { const file = event.target.files?.[0]; setCoverPreview(file ? URL.createObjectURL(file) : ""); }} /><span className="field-hint">JPEG, PNG or WebP · maximum 5 MB</span></label>{coverPreview && <Image src={coverPreview} alt="Selected event cover preview" width={466} height={180} className="cover-image-preview" unoptimized />}
                 {error && <p className="form-error" role="alert">{error}</p>}
                 <div className="compact-modal-actions"><button className="secondary-button" type="button" onClick={() => setDialog(null)} disabled={busy}>Cancel</button><button className="primary-button" type="submit" disabled={busy}>{busy ? "Creating…" : "Create draft event"}</button></div>
+              </form>
+            )}
+            {dialog === "delete" && activeEvent && (
+              <div className="organiser-form compact-form">
+                <p>
+                  You are about to permanently delete <strong>{activeEvent.name}</strong>.
+                  This action cannot be undone.
+                </p>
+                <p className="field-hint">
+                  Events with issued tickets or payment history cannot be deleted.
+                  Their financial records must be preserved.
+                </p>
+                {error && <p className="form-error" role="alert">{error}</p>}
+                <div className="compact-modal-actions">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => setDialog(null)}
+                    disabled={busy}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="primary-button"
+                    type="button"
+                    onClick={() => deleteEvent(activeEvent.eventId)}
+                    disabled={busy}
+                  >
+                    {busy ? "Deleting…" : "Delete event"}
+                  </button>
+                </div>
+              </div>
+            )}
+            {dialog === "edit" && activeEvent && (
+              <form action={(form) => updateEvent(activeEvent.eventId, form)} className="organiser-form compact-form">
+                <label className="form-field">Event name<input name="name" required maxLength={200} defaultValue={activeEvent.name} /></label>
+                <label className="form-field">Venue<input name="venue" required maxLength={200} defaultValue={activeEvent.venue} /></label>
+                <label className="form-field">Description<textarea name="description" rows={2} maxLength={4000} defaultValue={activeEvent.description} /></label>
+                <label className="form-field">Total capacity<input name="capacity" type="number" min={1} max={100000} required defaultValue={activeEvent.capacity} /></label>
+                <div className="compact-form-grid">
+                  <label className="form-field">Sales start (SAST)<input name="salesStart" type="datetime-local" required defaultValue={new Date(new Date(activeEvent.salesStart).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 16)} /></label>
+                  <label className="form-field">Sales end (SAST)<input name="salesEnd" type="datetime-local" required defaultValue={new Date(new Date(activeEvent.salesEnd).getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 16)} /></label>
+                </div>
+                {error && <p className="form-error" role="alert">{error}</p>}
+                <div className="compact-modal-actions"><button className="secondary-button" type="button" onClick={() => setDialog(null)} disabled={busy}>Cancel</button><button className="primary-button" type="submit" disabled={busy}>{busy ? "Saving…" : "Save event changes"}</button></div>
               </form>
             )}
             {dialog === "image" && (

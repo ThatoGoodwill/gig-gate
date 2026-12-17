@@ -5,13 +5,14 @@ using Npgsql;
 
 namespace GigGate.Api.Application;
 
+public sealed record UpdateEventRequest(string? Name, string? Description, string? Venue, int Capacity, string? SalesStart, string? SalesEnd);
 public sealed record CreateEventRequest(
     string? Name, string? Description, string? Venue, int Capacity, string? SalesStart, string? SalesEnd);
 public sealed record CreateTierRequest(string? Name, long PriceCents, int Allocation);
 public sealed record AddMemberRequest(string? Email, string? Role);
 
 public sealed record MemberView(Guid UserId, string DisplayName, string Email, string Role);
-public sealed record MyEventView(Guid EventId, string Name, string Role, bool IsPublished, string SalesStart, string? CoverImageUrl);
+public sealed record MyEventView(Guid EventId, string Name, string Role, bool IsPublished, string SalesStart, string? CoverImageUrl, string Description, string Venue, int Capacity, string SalesEnd);
 
 /// <summary>UC-002, UC-003, UC-004, UC-016. Every method checks event-level permission itself, so no caller can forget to.</summary>
 public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider clock)
@@ -49,6 +50,80 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
         await db.SaveChangesAsync(ct);
 
         return Result<Guid>.Success(ev.Id);
+    }
+
+
+    public async Task<Result<bool>> UpdateAsync(Guid eventId, Guid userId, UpdateEventRequest req, CancellationToken ct = default)
+    {
+        if (!await access.HasRoleAsync(eventId, userId, EventRole.Organiser, ct))
+            return Result<bool>.Fail(FailureKind.Forbidden, NotOrganiser);
+
+        var name = req.Name?.Trim();
+        var venue = req.Venue?.Trim();
+        var description = req.Description?.Trim() ?? "";
+
+        if (string.IsNullOrEmpty(name) || name.Length > 200)
+            return Result<bool>.Fail(FailureKind.Validation, "name is required (max 200 characters).");
+        if (string.IsNullOrEmpty(venue) || venue.Length > 200)
+            return Result<bool>.Fail(FailureKind.Validation, "venue is required (max 200 characters).");
+        if (description.Length > 4000)
+            return Result<bool>.Fail(FailureKind.Validation, "description is too long (max 4000 characters).");
+        if (req.Capacity is < 1 or > 100_000)
+            return Result<bool>.Fail(FailureKind.Validation, "capacity must be between 1 and 100000.");
+        if (!SaTime.TryParse(req.SalesStart, out var start) || !SaTime.TryParse(req.SalesEnd, out var end) || end <= start)
+            return Result<bool>.Fail(FailureKind.Validation, "Provide valid sales dates. The end must be after the start.");
+
+        var ev = await db.Events.SingleOrDefaultAsync(e => e.Id == eventId, ct);
+        if (ev is null)
+            return Result<bool>.Fail(FailureKind.NotFound, "Event not found.");
+        if (req.Capacity < ev.Allocated || req.Capacity < ev.Sold + ev.Held)
+            return Result<bool>.Fail(FailureKind.Conflict, "Capacity cannot be lower than existing ticket allocations, sales or active reservations.");
+
+        ev.Name = name;
+        ev.Description = description;
+        ev.Venue = venue;
+        ev.Capacity = req.Capacity;
+        ev.SalesStart = start;
+        ev.SalesEnd = end;
+        await db.SaveChangesAsync(ct);
+        return Result<bool>.Success(true);
+    }
+
+    public async Task<Result<bool>> DeleteAsync(Guid eventId, Guid userId, CancellationToken ct = default)
+    {
+        if (!await access.HasRoleAsync(eventId, userId, EventRole.Organiser, ct))
+            return Result<bool>.Fail(FailureKind.Forbidden, NotOrganiser);
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var ev = await db.Events.AsNoTracking().SingleOrDefaultAsync(e => e.Id == eventId, ct);
+        if (ev is null)
+            return Result<bool>.Fail(FailureKind.NotFound, "Event not found.");
+
+        // Preserve all customer and financial history. Never hard-delete an event
+        // that has issued tickets, payments or refunds, even if no ticket remains.
+        var hasFinancialHistory =
+            await db.Payments.AnyAsync(p => db.Reservations.Any(r => r.EventId == eventId && r.Id == p.ReservationId), ct) ||
+            await db.Refunds.AnyAsync(r => db.Reservations.Any(x => x.EventId == eventId && x.Id == r.ReservationId), ct);
+
+        if (ev.Sold > 0 || await db.Tickets.AnyAsync(t => t.EventId == eventId, ct) || hasFinancialHistory)
+            return Result<bool>.Fail(FailureKind.Conflict, "This event has ticket or payment history and cannot be permanently deleted. Stop sales instead.");
+
+        // Remove dependent records in a transaction. User accounts and webhook idempotency records remain.
+        await db.Refunds.Where(r => db.Reservations.Any(x => x.EventId == eventId && x.Id == r.ReservationId)).ExecuteDeleteAsync(ct);
+        await db.Payments.Where(p => db.Reservations.Any(x => x.EventId == eventId && x.Id == p.ReservationId)).ExecuteDeleteAsync(ct);
+        await db.Reservations.Where(r => r.EventId == eventId).ExecuteDeleteAsync(ct);
+        await db.TicketTiers.Where(t => t.EventId == eventId).ExecuteDeleteAsync(ct);
+        await db.EventMembers.Where(m => m.EventId == eventId).ExecuteDeleteAsync(ct);
+
+        if (!string.IsNullOrWhiteSpace(ev.CoverImageUrl))
+        {
+            var fileName = ev.CoverImageUrl[(ev.CoverImageUrl.LastIndexOf('/') + 1)..];
+            await db.EventImages.Where(i => i.FileName == fileName).ExecuteDeleteAsync(ct);
+        }
+
+        await db.Events.Where(e => e.Id == eventId).ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result<bool>.Success(true);
     }
 
     public async Task<Result<Guid>> AddTierAsync(Guid eventId, Guid userId, CreateTierRequest req, CancellationToken ct = default)
@@ -161,9 +236,11 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
             join e in db.Events.AsNoTracking() on m.EventId equals e.Id
             where m.UserId == userId
             orderby e.SalesStart
-            select new { e.Id, e.Name, m.Role, e.IsPublished, e.SalesStart, e.CoverImageUrl }).ToListAsync(ct);
+            select new { e.Id, e.Name, m.Role, e.IsPublished, e.SalesStart, e.CoverImageUrl, e.Description, e.Venue, e.Capacity, e.SalesEnd }).ToListAsync(ct);
 
-        return rows.Select(r => new MyEventView(r.Id, r.Name, r.Role.ToString(), r.IsPublished, SaTime.Format(r.SalesStart), r.CoverImageUrl)).ToList();
+        return rows.Select(r => new MyEventView(
+            r.Id, r.Name, r.Role.ToString(), r.IsPublished, SaTime.Format(r.SalesStart),
+            r.CoverImageUrl, r.Description, r.Venue, r.Capacity, SaTime.Format(r.SalesEnd))).ToList();
     }
 
     private static bool TryParseRole(string? text, out EventRole role)
