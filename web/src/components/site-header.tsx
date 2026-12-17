@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { ArrowRight, Ticket } from "lucide-react";
 import { LogoutButton } from "@/components/logout-button";
+import { MobileNavigation } from "@/components/mobile-navigation";
 
 export async function SiteHeader() {
   const session = (await cookies()).get("giggate_session")?.value;
@@ -16,7 +17,7 @@ export async function SiteHeader() {
         <span>gig<span className="brand-word-accent">gate</span></span>
       </Link>
 
-      <nav className="nav" aria-label="Main navigation">
+      <nav className="nav desktop-navigation" aria-label="Main navigation">
         <Link href="/#events">Explore events</Link>
         <Link href="/organiser">Organise</Link>
         <Link href="/door">Door staff</Link>
@@ -33,6 +34,8 @@ export async function SiteHeader() {
           </>
         )}
       </nav>
+
+      <MobileNavigation isSignedIn={isSignedIn} />
     </header>
   );
 }

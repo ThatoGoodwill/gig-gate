@@ -1,8 +1,8 @@
 import { SiteHeader } from "@/components/site-header";
 import Link from "next/link";
-import Image from "next/image";
-import { ArrowRight, CalendarDays, MapPin, Sparkles, Ticket } from "lucide-react";
-import { formatSouthAfricanDate, getPublishedEvents } from "@/lib/events";
+import { ArrowRight, Sparkles, Ticket } from "lucide-react";
+import { EventDiscovery } from "@/components/event-discovery";
+import { getPublishedEvents } from "@/lib/events";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +18,21 @@ export default async function HomePage() {
           <div className="hero-grid-glow" aria-hidden="true" />
           <div className="shell hero-inner">
             <div className="hero-copy">
-              <div className="eyebrow"><span className="eyebrow-pulse" /> THE NEXT BIG THING STARTS HERE</div>
+              <div className="eyebrow">
+                <span className="eyebrow-pulse" /> THE NEXT BIG THING STARTS HERE
+              </div>
               <h1>Find your people.<br /><span>Feel the moment.</span></h1>
               <p>
                 From hometown link-ups to nights worth remembering,
                 discover the events bringing South Africa together.
               </p>
               <div className="hero-actions">
-                <Link href="#events" className="primary-button hero-button">Explore events <ArrowRight size={17} /></Link>
-                <Link href="/organiser" className="hero-secondary-link">I&apos;m hosting an event</Link>
+                <Link href="#events" className="primary-button hero-button">
+                  Explore events <ArrowRight size={17} />
+                </Link>
+                <Link href="/organiser" className="hero-secondary-link">
+                  I&apos;m hosting an event
+                </Link>
               </div>
               <div className="hero-proof">
                 <span><Sparkles size={15} /> Discover local experiences</span>
@@ -34,6 +40,7 @@ export default async function HomePage() {
                 <span><Ticket size={15} /> Keep every ticket close</span>
               </div>
             </div>
+
             <div className="hero-art" aria-label="Abstract electric-blue event-inspired artwork">
               <div className="hero-art-orbit orbit-one" />
               <div className="hero-art-orbit orbit-two" />
@@ -44,62 +51,58 @@ export default async function HomePage() {
               <div className="hero-art-spark spark-two">✦</div>
             </div>
           </div>
+
           <div className="shell hero-bottomline">
-            <span>DISCOVER</span><span className="hero-line" /><span>BOOK</span><span className="hero-line" /><span>SHOW UP</span>
+            <span>DISCOVER</span><span className="hero-line" />
+            <span>BOOK</span><span className="hero-line" />
+            <span>SHOW UP</span>
           </div>
         </section>
 
-        <section id="events" className="shell events-section" aria-labelledby="events-heading">
+        <section
+          id="events"
+          className="shell events-section"
+          aria-labelledby="events-heading"
+        >
           <div className="section-head events-section-head">
             <div>
               <div className="eyebrow section-eyebrow">MAKE A PLAN</div>
               <h2 id="events-heading">Your next story starts <span>here.</span></h2>
               <p>Find something worth stepping out for.</p>
             </div>
-            <span className="event-count"><strong>{events.length.toString().padStart(2, "0")}</strong><span>EVENTS<br />TO EXPLORE</span></span>
+            <span className="event-count">
+              <strong>{events.length.toString().padStart(2, "0")}</strong>
+              <span>EVENTS<br />TO EXPLORE</span>
+            </span>
           </div>
 
-          <div className="event-grid">
-            {events.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-state-icon"><Ticket size={25} /></div>
-                <h3>The scene is warming up.</h3>
-                <p>No events have been published yet. Check back soon or be the first to bring people together.</p>
-                <Link href="/organiser" className="secondary-button button-link">Create an event <ArrowRight size={15} /></Link>
-              </div>
-            ) : events.map((event, index) => (
-              <Link className="event-card" href={`/events/${event.id}`} key={event.id}>
-                <div className={`event-card-art event-art-${index % 3}`}>
-                  {event.coverImageUrl ? (
-                    <Image src={event.coverImageUrl} alt={`${event.name} event cover`} fill sizes="(max-width: 680px) 100vw, (max-width: 900px) 50vw, 33vw" className="event-cover-image" unoptimized />
-                  ) : (
-                    <>
-                      <span className="event-art-kicker">GIGGATE PRESENTS</span>
-                      <span className="event-art-symbol"><Ticket size={43} strokeWidth={1.1} /></span>
-                      <span className="event-art-index">{String(index + 1).padStart(2, "0")}</span>
-                      <span className="event-art-bottom">LIVE EXPERIENCES</span>
-                    </>
-                  )}
-                </div>
-                <div className="event-card-content">
-                  <span className="event-tag"><span className="event-tag-dot" /> Tickets & event info</span>
-                  <h3>{event.name}</h3>
-                  <p className="event-venue"><MapPin size={14} /> {event.venue}</p>
-                  <div className="event-meta">
-                    <span><CalendarDays size={14} /> Sales open</span>
-                    <span>{formatSouthAfricanDate(event.salesStart)}</span>
-                  </div>
-                  <span className="event-card-action">View event <ArrowRight size={15} /></span>
-                </div>
+          {events.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-icon"><Ticket size={25} /></div>
+              <h3>The scene is warming up.</h3>
+              <p>
+                No events have been published yet. Check back soon or be the
+                first to bring people together.
+              </p>
+              <Link href="/organiser" className="secondary-button button-link">
+                Create an event <ArrowRight size={15} />
               </Link>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <EventDiscovery events={events} />
+          )}
         </section>
 
         <section className="shell host-banner">
           <div className="host-banner-mark"><Ticket size={25} /></div>
-          <div><span className="eyebrow">GOT SOMETHING GOING ON?</span><h2>Make it an event. <span>Make it GigGate.</span></h2><p>Bring your crowd together. We&apos;ll help get them through the gate.</p></div>
-          <Link href="/organiser" className="secondary-button host-banner-button">Start organising <ArrowRight size={16} /></Link>
+          <div>
+            <span className="eyebrow">GOT SOMETHING GOING ON?</span>
+            <h2>Make it an event. <span>Make it GigGate.</span></h2>
+            <p>Bring your crowd together. We&apos;ll help get them through the gate.</p>
+          </div>
+          <Link href="/organiser" className="secondary-button host-banner-button">
+            Start organising <ArrowRight size={16} />
+          </Link>
         </section>
       </main>
 
