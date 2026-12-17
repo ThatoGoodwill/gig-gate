@@ -1582,3 +1582,280 @@ button, input { font: inherit; }
     flex-direction: column;
   }
 }
+
+
+/* Final cross-device layout hardening */
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
+.shell {
+  min-width: 0;
+}
+
+.event-grid,
+.organiser-layout,
+.event-detail-grid,
+.hero-inner {
+  min-width: 0;
+}
+
+.event-card-art img,
+.event-detail img,
+.organiser-event-thumb,
+.ticket-wallet-cover {
+  display: block;
+  max-width: 100%;
+  object-fit: cover;
+}
+
+.event-card-art img {
+  width: 100%;
+  height: 100%;
+  min-height: 165px;
+  position: absolute;
+  inset: 0;
+}
+
+.event-card-art {
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+}
+
+.event-card-content,
+.event-detail-copy,
+.reservation-panel,
+.organiser-create,
+.organiser-events,
+.ticket-wallet,
+.scanner-panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+button,
+.primary-button,
+.secondary-button,
+.nav-cta {
+  touch-action: manipulation;
+}
+
+input,
+select,
+textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .event-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, .75fr);
+    gap: 22px;
+    min-height: 440px;
+  }
+
+  .hero-art-orbit.orbit-two {
+    width: min(34vw, 340px);
+    height: min(34vw, 340px);
+  }
+
+  .event-detail-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr);
+    gap: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  .shell {
+    width: min(100% - 32px, 1120px);
+  }
+
+  .topbar {
+    min-height: 64px;
+    height: auto;
+    gap: 12px;
+    padding-block: 10px;
+  }
+
+  .nav {
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .hero-inner {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding-block: 48px 30px;
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(2.65rem, 10vw, 4.4rem);
+  }
+
+  .hero-art {
+    min-height: 245px;
+    overflow: hidden;
+  }
+
+  .hero-art-orbit {
+    width: min(65vw, 270px);
+    height: min(65vw, 270px);
+  }
+
+  .hero-art-orbit.orbit-two {
+    width: min(78vw, 320px);
+    height: min(78vw, 320px);
+  }
+
+  .events-section {
+    padding-block: 46px 20px;
+  }
+
+  .section-head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .event-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .reservation-panel {
+    position: static;
+  }
+
+  .organiser-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tier-create-form,
+  .member-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .host-banner {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 20px;
+  }
+
+  .compact-modal-backdrop,
+  .ticket-modal-backdrop {
+    padding: 12px;
+    overflow-y: auto;
+  }
+
+  .compact-modal,
+  .ticket-modal,
+  .event-detail {
+    width: min(100%, 100%);
+    max-width: 100%;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 430px) {
+  .shell {
+    width: calc(100% - 28px);
+  }
+
+  .brand {
+    font-size: 1.08rem;
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .nav {
+    gap: 8px;
+  }
+
+  .nav-cta {
+    min-height: 38px;
+    padding: 7px 10px;
+    font-size: .78rem;
+  }
+
+  .hero-inner {
+    padding-top: 38px;
+  }
+
+  .hero-copy > p {
+    font-size: .94rem;
+    line-height: 1.65;
+  }
+
+  .hero-actions {
+    gap: 13px;
+  }
+
+  .hero-proof {
+    gap: 9px;
+    margin-top: 26px;
+  }
+
+  .event-card-content {
+    padding: 15px;
+  }
+
+  .event-card h3 {
+    font-size: 1.05rem;
+  }
+
+  .event-facts,
+  .ticket-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tier-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .auth-shell {
+    margin-block: 24px;
+  }
+
+  .auth-card {
+    padding: 19px;
+  }
+
+  .scanner-panel,
+  .ticket-wallet {
+    padding: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
