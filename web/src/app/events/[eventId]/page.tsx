@@ -95,7 +95,7 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
               <h2 id="tiers-heading">Ticket options</h2>
               {event.tiers.map((tier) => (
                 <div className="tier-row" key={tier.id}>
-                  <div><strong>{tier.name}</strong><span>{tier.available} available</span></div>
+                  <div><strong>{tier.name}</strong><span>{tier.available > 0 ? "Available" : "SOLD OUT"}</span></div>
                   <strong>{money(tier.priceCents)}</strong>
                 </div>
               ))}
