@@ -571,8 +571,6 @@ export interface components {
             name: null | string;
             /** Format: int64 */
             priceCents: number | string;
-            /** Format: int32 */
-            allocation: number | string;
         };
         LoginRequest: {
             email: null | string;
