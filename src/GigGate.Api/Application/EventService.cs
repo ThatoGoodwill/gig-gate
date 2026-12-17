@@ -83,6 +83,9 @@ public sealed class EventService(GigGateDb db, EventAccess access, TimeProvider 
         ev.Description = description;
         ev.Venue = venue;
         ev.Capacity = req.Capacity;
+        // Legacy allocation totals no longer control inventory, but keep the
+        // historical column inside its database check constraint.
+        ev.Allocated = Math.Min(ev.Allocated, req.Capacity);
         ev.SalesStart = start;
         ev.SalesEnd = end;
         await db.SaveChangesAsync(ct);
