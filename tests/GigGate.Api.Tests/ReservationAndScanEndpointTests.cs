@@ -27,7 +27,7 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
     private Task<HttpClient> SignedIn(string email, string name = "Test User") =>
         ApiTestClient.SignedInAsync(_factory, email, name);
 
-    private async Task<(Guid EventId, Guid TierId)> PublishedEventAsync(HttpClient organiser, int allocation = 20)
+    private async Task<(Guid EventId, Guid TierId)> PublishedEventAsync(HttpClient organiser, int capacity = 20)
     {
         var now = DateTimeOffset.UtcNow;
         var created = await organiser.PostAsJsonAsync("/api/v1/events", new
@@ -35,7 +35,7 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
             name = "GigGate Endpoint Test",
             description = "Integration test event",
             venue = "Community Hall",
-            capacity = 20,
+            capacity,
             salesStart = now.AddHours(-1).ToString("O"),
             salesEnd = now.AddHours(1).ToString("O"),
         });
@@ -51,7 +51,7 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
         Assert.Equal(HttpStatusCode.OK, upload.StatusCode);
 
         var tier = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/tiers",
-            new { name = "General", priceCents = 2500L, allocation });
+            new { name = "General", priceCents = 2500L });
         Assert.Equal(HttpStatusCode.Created, tier.StatusCode);
 
         var published = await organiser.PostAsync($"/api/v1/events/{eventId}/publish", null);
@@ -93,7 +93,7 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
         var organiser = await SignedIn("organiser@example.com");
         var customerA = await SignedIn("customer-a@example.com");
         var customerB = await SignedIn("customer-b@example.com");
-        var (eventId, tierId) = await PublishedEventAsync(organiser, allocation: 1);
+        var (eventId, tierId) = await PublishedEventAsync(organiser, capacity: 1);
 
         var firstReservation = await customerA.PostAsJsonAsync(
             $"/api/v1/events/{eventId}/reservations",
@@ -158,9 +158,12 @@ public sealed class ReservationAndScanEndpointTests(PostgresFixture pg) : IAsync
             new { tierId, quantity = 1 });
         var invalid = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/reservations",
             new { tierId, quantity = 0 });
+        var overLimit = await organiser.PostAsJsonAsync($"/api/v1/events/{eventId}/reservations",
+            new { tierId, quantity = 11 });
 
         Assert.Equal(HttpStatusCode.Unauthorized, unauthorised.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, overLimit.StatusCode);
     }
 
     [Fact]
