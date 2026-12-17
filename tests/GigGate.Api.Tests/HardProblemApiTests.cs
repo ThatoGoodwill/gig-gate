@@ -63,6 +63,7 @@ public sealed class HardProblemApiTests(PostgresFixture pg) : IAsyncLifetime
         var ev = await db.Events.AsNoTracking().SingleAsync(e => e.Id == eventId);
         Assert.Equal(10, ev.Held);
         Assert.Equal(0, ev.Sold);
+        Assert.Equal(10, await db.TicketTiers.Where(t => t.EventId == eventId).SumAsync(t => t.Held));
         Assert.Equal(10, await db.Reservations.CountAsync(r => r.EventId == eventId));
 
         // The public event page tells the same story.
