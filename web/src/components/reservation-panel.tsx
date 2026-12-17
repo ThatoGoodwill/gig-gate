@@ -112,9 +112,42 @@ export function ReservationPanel({
     },
   });
 
-  const busy = reserveMutation.isPending || checkoutMutation.isPending;
+  const cancelMutation = useMutation({
+    mutationFn: async (reservationId: string) => {
+      const response = await fetch(
+        `/api/reservations/${reservationId}`,
+        { method: "DELETE", cache: "no-store" },
+      );
+
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        throw new Error(
+          problem?.detail ??
+          problem?.title ??
+          "We could not cancel this reservation. Please try again.",
+        );
+      }
+    },
+    onSuccess: () => {
+      setHold(null);
+      setProviderReference("");
+      setCheckoutOpen(false);
+      setPaymentStatus("idle");
+      setPaymentState("idle");
+      reserveMutation.reset();
+      checkoutMutation.reset();
+    },
+  });
+
+  const busy =
+    reserveMutation.isPending ||
+    checkoutMutation.isPending ||
+    cancelMutation.isPending;
   const error =
-    reserveMutation.error?.message ?? checkoutMutation.error?.message ?? "";
+    cancelMutation.error?.message ??
+    reserveMutation.error?.message ??
+    checkoutMutation.error?.message ??
+    "";
 
   // Keep the hold countdown current while the checkout is open.
   useEffect(() => {
@@ -184,13 +217,8 @@ export function ReservationPanel({
   }
 
   function chooseDifferentTickets() {
-    setHold(null);
-    setProviderReference("");
-    setCheckoutOpen(false);
-    setPaymentStatus("idle");
-    setPaymentState("idle");
-    reserveMutation.reset();
-    checkoutMutation.reset();
+    if (!hold || paymentState === "paid" || providerReference) return;
+    cancelMutation.mutate(hold.reservationId);
   }
 
 
@@ -390,7 +418,7 @@ export function ReservationPanel({
                 type="button"
                 onClick={chooseDifferentTickets}
               >
-                Choose tickets again
+                {cancelMutation.isPending ? "Releasing tickets…" : "Choose tickets again"}
               </button>
             </div>
           ) : (
@@ -417,7 +445,7 @@ export function ReservationPanel({
                     onClick={chooseDifferentTickets}
                     disabled={busy}
                   >
-                    Choose different tickets
+                    {cancelMutation.isPending ? "Releasing tickets…" : "Cancel reservation and release tickets"}
                   </button>
                 </>
               ) : (
@@ -468,6 +496,19 @@ export function ReservationPanel({
                   >
                     Back to reservation
                   </button>
+
+                  {!providerReference && (
+                    <button
+                      className="text-button"
+                      type="button"
+                      onClick={chooseDifferentTickets}
+                      disabled={busy}
+                    >
+                      {cancelMutation.isPending
+                        ? "Releasing tickets…"
+                        : "Cancel reservation and release tickets"}
+                    </button>
+                  )}
                 </>
               )}
             </>

@@ -1,6 +1,6 @@
 namespace GigGate.Api.Domain;
 
-public enum ReservationStatus { Active = 0, Paid = 1, Expired = 2 }
+public enum ReservationStatus { Active = 0, Paid = 1, Expired = 2, Cancelled = 3 }
 
 public sealed class Event
 {

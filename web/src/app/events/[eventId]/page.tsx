@@ -71,6 +71,15 @@ export default async function EventPage({ params }: { params: Promise<{ eventId:
         }}
       >
         <Link href="/" className="back-link">← All events</Link>
+
+        {event.coverImageUrl ? (
+          <div className="event-detail-cover">
+            <img
+              src={event.coverImageUrl}
+              alt={`${event.name} event cover`}
+            />
+          </div>
+        ) : null}
         
         <div className="event-detail-grid">
           <section className="event-detail-copy">

@@ -2,11 +2,9 @@ using System.Net;
 using System.Net.Mail;
 using GigGate.Api.Domain;
 using GigGate.Api.Infrastructure;
-using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.EntityFrameworkCore;
 using MimeKit;
-using QRCoder;
 
 namespace GigGate.Api.Application;
 
@@ -22,7 +20,7 @@ public enum TicketEmailOutcome
 
 public sealed class CustomerTicketEmailService(
     GigGateDb db,
-    QrTicketSigner signer,
+    TicketImageRenderer renderer,
     IConfiguration configuration,
     ILogger<CustomerTicketEmailService> logger)
 {
@@ -35,7 +33,10 @@ public sealed class CustomerTicketEmailService(
         if (string.IsNullOrWhiteSpace(recipientEmail) ||
             recipientEmail.Length > 254 ||
             !MailAddress.TryCreate(recipientEmail.Trim(), out var address) ||
-            !string.Equals(address.Address, recipientEmail.Trim(), StringComparison.OrdinalIgnoreCase))
+            !string.Equals(
+                address.Address,
+                recipientEmail.Trim(),
+                StringComparison.OrdinalIgnoreCase))
         {
             return TicketEmailOutcome.InvalidEmail;
         }
@@ -44,7 +45,8 @@ public sealed class CustomerTicketEmailService(
             from t in db.Tickets.AsNoTracking()
             join e in db.Events.AsNoTracking() on t.EventId equals e.Id
             join tier in db.TicketTiers.AsNoTracking() on t.TierId equals tier.Id
-            join reservation in db.Reservations.AsNoTracking() on t.ReservationId equals reservation.Id
+            join reservation in db.Reservations.AsNoTracking()
+                on t.ReservationId equals reservation.Id
             where t.Id == ticketId && t.OwnerId == customerId
             select new
             {
@@ -53,6 +55,7 @@ public sealed class CustomerTicketEmailService(
                 t.Status,
                 e.Name,
                 e.Venue,
+                e.CoverImageUrl,
                 TierName = tier.Name,
                 PriceCents = tier.PriceCents,
                 OrderAmountCents = reservation.AmountCents
@@ -81,58 +84,80 @@ public sealed class CustomerTicketEmailService(
             return TicketEmailOutcome.NotConfigured;
         }
 
-        var payload = signer.Sign(ticket.Id, ticket.EventId);
-
-        using var generator = new QRCodeGenerator();
-        using var qrData = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.Q);
-        var qrBytes = new PngByteQRCode(qrData).GetGraphic(8);
-
-        var safeEvent = WebUtility.HtmlEncode(ticket.Name);
-        var safeVenue = WebUtility.HtmlEncode(ticket.Venue);
-        var safeTier = WebUtility.HtmlEncode(ticket.TierName);
-        var reference = ticket.Id.ToString("N").ToUpperInvariant();
-
-        var message = new MimeMessage();
-        message.From.Add(new MailboxAddress("GigGate Tickets", senderAddress.Address));
-        message.To.Add(new MailboxAddress(string.Empty, address.Address));
-        message.Subject = $"Your GigGate ticket – {ticket.Name}";
-
-        var body = new BodyBuilder
-        {
-            HtmlBody = $"""
-                <!doctype html>
-                <html>
-                <body style="margin:0;padding:28px;background:#081426;color:#eaf2ff;font-family:Arial,sans-serif">
-                  <div style="max-width:540px;margin:auto;padding:26px;background:#101f35;border:1px solid #315781;border-radius:16px">
-                    <h1 style="margin-top:0;color:#ffffff">Your GigGate ticket</h1>
-                    <h2 style="color:#75baff">{safeEvent}</h2>
-                    <p><strong>Venue:</strong> {safeVenue}</p>
-                    <p><strong>Ticket type:</strong> {safeTier}</p>
-                    <p><strong>Ticket reference:</strong> {reference}</p>
-                    <p>Present this QR code to authorised door staff at the event.</p>
-                    <p style="text-align:center;padding:16px;background:#ffffff;border-radius:12px">
-                      <img src="cid:ticket-qr" width="220" height="220" alt="GigGate admission QR code">
-                    </p>
-                    <p style="color:#a9c5e8;font-size:13px">
-                      This QR code is for a single admission. Do not share it publicly.
-                    </p>
-                  </div>
-                </body>
-                </html>
-                """
-        };
-
-        var resource = body.LinkedResources.Add("giggate-ticket-qr.png", qrBytes);
-        resource.ContentId = "ticket-qr";
-        resource.ContentType.MediaType = "image";
-        resource.ContentType.MediaSubtype = "png";
-
-        message.Body = body.ToMessageBody();
-
         try
         {
+            var ticketPng = renderer.Render(new TicketImageData(
+                ticket.Id,
+                ticket.EventId,
+                ticket.Name,
+                ticket.Venue,
+                ticket.TierName,
+                ticket.PriceCents,
+                ticket.OrderAmountCents,
+                ticket.Status,
+                ticket.CoverImageUrl));
+
+            var safeEvent = WebUtility.HtmlEncode(ticket.Name);
+            var reference =
+                $"GG-{ticket.Id.ToString("N")[..12].ToUpperInvariant()}";
+
+            var message = new MimeMessage();
+            message.From.Add(
+                new MailboxAddress("GigGate Tickets", senderAddress.Address));
+            message.To.Add(
+                new MailboxAddress(string.Empty, address.Address));
+            message.Subject = $"Your GigGate ticket – {ticket.Name}";
+
+            var body = new BodyBuilder
+            {
+                TextBody = $"""
+                    Your GigGate ticket for {ticket.Name} is attached as a PNG image.
+
+                    Ticket reference: {reference}
+
+                    Present the signed QR code on the ticket image to authorised
+                    door staff at the event.
+
+                    This ticket is for one admission. Do not share its QR code publicly.
+                    """,
+
+                HtmlBody = $"""
+                    <!doctype html>
+                    <html>
+                    <body style="margin:0;padding:28px;background:#081426;color:#eaf2ff;font-family:Arial,sans-serif">
+                      <div style="max-width:540px;margin:auto;padding:26px;background:#101f35;border:1px solid #315781;border-radius:16px">
+                        <h1 style="margin-top:0;color:#ffffff">Your GigGate ticket</h1>
+                        <h2 style="color:#75baff">{safeEvent}</h2>
+                        <p>Your complete ticket is attached to this email as a PNG image.</p>
+                        <p><strong>Ticket reference:</strong> {reference}</p>
+                        <p>Present the signed QR code on the attached ticket to authorised door staff.</p>
+                        <p style="color:#a9c5e8;font-size:13px">
+                          This ticket is for one admission. Do not share its QR code publicly.
+                        </p>
+                      </div>
+                    </body>
+                    </html>
+                    """
+            };
+
+            var filename =
+                $"GigGate-ticket-{ticket.Id.ToString("N")[..12].ToUpperInvariant()}.png";
+
+            body.Attachments.Add(
+                filename,
+                ticketPng,
+                ContentType.Parse("image/png"));
+
+            message.Body = body.ToMessageBody();
+
             using var client = new MailKit.Net.Smtp.SmtpClient();
-            await client.ConnectAsync(host, port, SecureSocketOptions.StartTls, ct);
+
+            await client.ConnectAsync(
+                host,
+                port,
+                SecureSocketOptions.StartTls,
+                ct);
+
             await client.AuthenticateAsync(username, password, ct);
             await client.SendAsync(new MailKit.SendRequest(message), ct);
             await client.DisconnectAsync(true, ct);

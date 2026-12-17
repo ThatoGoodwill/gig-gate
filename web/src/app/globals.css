@@ -1859,3 +1859,322 @@ textarea {
     transition-duration: .01ms !important;
   }
 }
+
+/* Larger, more polished View Event popup */
+.event-detail {
+  width: min(920px, calc(100vw - 48px));
+  max-height: 90dvh;
+  padding: 34px;
+  border-radius: 22px;
+}
+
+.event-detail-grid {
+  gap: 22px;
+}
+
+.event-detail-copy h1 {
+  max-width: 800px;
+  margin: 13px 0 18px;
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  line-height: 1.08;
+}
+
+/* Dedicated event description panel */
+.event-detail .event-description {
+  max-width: 100%;
+  margin: 0 0 22px;
+  padding: 19px 21px;
+  border: 1px solid rgb(105 159 224 / 38%);
+  border-radius: 15px;
+  background: linear-gradient(
+    135deg,
+    rgb(7 20 39 / 76%),
+    rgb(10 28 51 / 62%)
+  );
+  color: #e0ebfa;
+  font-size: .96rem;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+}
+
+.event-detail .event-description::before {
+  content: "ABOUT THIS EVENT";
+  display: block;
+  margin-bottom: 10px;
+  color: #82b9ff;
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .15em;
+}
+
+/* Event information cards */
+.event-detail .event-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin: 20px 0 26px;
+}
+
+.event-detail .event-facts > div {
+  min-width: 0;
+  min-height: 82px;
+  padding: 16px 18px;
+  border: 1px solid rgb(105 159 224 / 42%);
+  border-radius: 14px;
+  background: linear-gradient(
+    145deg,
+    rgb(10 28 51 / 76%),
+    rgb(7 18 35 / 62%)
+  );
+  transition: border-color .18s ease, background .18s ease;
+}
+
+.event-detail .event-facts > div:hover {
+  border-color: #579bfa;
+  background: rgb(19 48 82 / 78%);
+}
+
+.event-detail .event-facts dt {
+  margin-bottom: 7px;
+  color: #91bdf0;
+  font-size: .7rem;
+  font-weight: 750;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.event-detail .event-facts dd {
+  margin: 0;
+  color: #ffffff;
+  font-size: .94rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Ticket options section */
+.event-detail .tier-list {
+  margin-top: 25px;
+}
+
+.event-detail .tier-list h2 {
+  margin-bottom: 13px;
+  color: #f3f7ff;
+  font-size: 1.22rem;
+}
+
+.event-detail .tier-row {
+  display: flex;
+  align-items: center;
+  min-height: 70px;
+  margin-bottom: 10px;
+  padding: 14px 18px;
+  border: 1px solid rgb(105 159 224 / 36%);
+  border-radius: 13px;
+  background: linear-gradient(
+    120deg,
+    rgb(8 23 43 / 82%),
+    rgb(12 31 55 / 68%)
+  );
+  transition: border-color .18s ease, transform .18s ease;
+}
+
+.event-detail .tier-row:hover {
+  border-color: #579bfa;
+  transform: translateY(-2px);
+}
+
+.event-detail .tier-row div {
+  gap: 6px;
+}
+
+.event-detail .tier-row div strong {
+  color: #ffffff;
+  font-size: .96rem;
+}
+
+.event-detail .tier-row span {
+  color: #b5cce8;
+  font-size: .78rem;
+}
+
+.event-detail .tier-row > strong {
+  color: #91c2ff;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .event-detail {
+    width: calc(100vw - 24px);
+    max-height: 90dvh;
+    padding: 19px;
+  }
+
+  .event-detail .event-description {
+    padding: 15px;
+    font-size: .88rem;
+    line-height: 1.7;
+  }
+
+  .event-detail .event-facts {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .event-detail .event-facts > div {
+    min-height: 68px;
+    padding: 13px 15px;
+  }
+
+  .event-detail .tier-row {
+    padding: 12px;
+  }
+}
+/* View Event popup: match the Organiser Dashboard outer panel */
+.event-detail {
+  width: min(1050px, calc(100vw - 40px));
+  max-width: 1050px;
+  max-height: 90dvh;
+  margin: 0;
+  padding: 25px;
+
+  position: fixed;
+  z-index: 1002;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+
+  overflow-y: auto;
+  isolation: isolate;
+  border: 1px solid #304b70;
+  border-radius: 20px;
+
+  /* Keep the event-specific inline cover image. */
+  background-color: #0a1323;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  box-shadow: 0 22px 75px rgb(0 0 0 / 38%);
+}
+
+.event-detail::before {
+  border-radius: inherit;
+  background: linear-gradient(
+    150deg,
+    rgb(5 12 25 / 66%),
+    rgb(5 12 25 / 82%) 82%
+  );
+}
+
+@media (max-width: 640px) {
+  .event-detail {
+    width: calc(100vw - 20px);
+    max-height: 90dvh;
+    padding: 15px;
+    border-radius: 15px;
+  }
+}
+
+
+/* Final View Event solid-panel redesign */
+.event-detail {
+  width: min(1050px, calc(100vw - 40px));
+  max-width: 1050px;
+  max-height: 90dvh;
+  margin: 0;
+  padding: 25px;
+
+  position: fixed;
+  z-index: 1002;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+
+  overflow-y: auto;
+  isolation: isolate;
+
+  border: 1px solid #304b70;
+  border-radius: 20px;
+
+  /* Solid panel: the cover is now a separate image banner. */
+  background: linear-gradient(
+    150deg,
+    #14233a,
+    #0a1323 82%
+  ) !important;
+
+  box-shadow: 0 22px 75px rgb(0 0 0 / 38%);
+}
+
+/* Remove the old transparent cover overlay. */
+.event-detail::before {
+  content: none;
+}
+
+/* Event artwork sits inside the solid popup. */
+.event-detail .event-detail-cover {
+  position: relative;
+  width: 100%;
+  height: clamp(170px, 24vw, 260px);
+  margin: 14px 0 22px;
+  overflow: hidden;
+  border: 1px solid #304b70;
+  border-radius: 14px;
+  background: #101b2d;
+}
+
+.event-detail .event-detail-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* No translucent overlay over the event cover. */
+.event-detail .event-detail-cover::after {
+  content: none;
+}
+
+/* Solid information cards. */
+.event-detail .event-facts > div {
+  background: #101d31;
+  border: 1px solid #315174;
+  border-radius: 12px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.event-detail .tier-row {
+  background: #101d31;
+  border: 1px solid #315174;
+  border-radius: 11px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Preserve the compact single-column event layout. */
+.event-detail-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 17px;
+}
+
+@media (max-width: 640px) {
+  .event-detail {
+    width: calc(100vw - 20px);
+    max-height: 90dvh;
+    padding: 15px;
+    border-radius: 15px;
+  }
+
+  .event-detail .event-detail-cover {
+    height: 165px;
+    margin: 10px 0 17px;
+    border-radius: 11px;
+  }
+}

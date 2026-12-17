@@ -45,5 +45,31 @@ public static class ReservationEndpoints
                     currency = "ZAR",
                 });
         });
+
+        secured.MapDelete("/reservations/{reservationId:guid}", async (
+            Guid reservationId,
+            HttpContext http,
+            ReservationService reservations,
+            CancellationToken ct) =>
+        {
+            var result = await reservations.CancelAsync(
+                reservationId, http.User.UserId(), ct);
+
+            return result switch
+            {
+                CancelReservationResult.Cancelled => Results.NoContent(),
+                CancelReservationResult.NotFound => ApiResults.Problem(
+                    http, StatusCodes.Status404NotFound,
+                    "Reservation not found",
+                    "The reservation does not exist or does not belong to you."),
+                CancelReservationResult.Conflict => ApiResults.Problem(
+                    http, StatusCodes.Status409Conflict,
+                    "Reservation cannot be cancelled",
+                    "The reservation is no longer active."),
+                _ => ApiResults.Problem(
+                    http, StatusCodes.Status500InternalServerError,
+                    "Unexpected error", null),
+            };
+        });
     }
 }
