@@ -62,7 +62,8 @@ export function ReservationPanel({
   const [now, setNow] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
 
-  const selectedTier = tiers.find((tier) => tier.id === tierId);
+  const availableTiers = tiers.filter((tier) => tier.available > 0);
+  const selectedTier = availableTiers.find((tier) => tier.id === tierId) ?? availableTiers[0];
   const currentQuantity = quantity;
   const remainingSeconds = hold
     ? Math.max(0, Math.ceil((Date.parse(hold.expiresAt) - now) / 1000))
@@ -207,7 +208,8 @@ export function ReservationPanel({
   function reserve(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     checkoutMutation.reset();
-    reserveMutation.mutate({ eventId, tierId, quantity });
+    if (!selectedTier) return;
+    reserveMutation.mutate({ eventId, tierId: selectedTier.id, quantity });
   }
 
   function startDemoPay() {
@@ -302,8 +304,9 @@ export function ReservationPanel({
         className="primary-button reserve-trigger"
         type="button"
         onClick={() => setModalOpen(true)}
+        disabled={!hold && availableTiers.length === 0}
       >
-        {hold ? "View reservation" : "Reserve Tickets"}
+        {hold ? "View reservation" : availableTiers.length === 0 ? "Sold out" : "Reserve Tickets"}
       </button>
 
       {modalOpen && (
@@ -516,26 +519,24 @@ export function ReservationPanel({
         </div>
       ) : (
         <form onSubmit={reserve} className="reservation-form">
-          <label className="form-field">
+          {availableTiers.length === 0 ? (
+            <p className="field-hint" role="status">All ticket types are sold out.</p>
+          ) : <label className="form-field">
             Ticket type
             <select
               value={tierId}
               onChange={(event) => setTierId(event.target.value)}
               required
             >
-              {tiers.map((tier) => (
-                <option
-                  key={tier.id}
-                  value={tier.id}
-                  disabled={tier.available < 1}
-                >
-                  {tier.name} · {money(tier.priceCents)} · {tier.available} available
+              {availableTiers.map((tier) => (
+                <option key={tier.id} value={tier.id}>
+                  {tier.name} · {money(tier.priceCents)}
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
 
-          <label className="form-field">
+          {availableTiers.length > 0 && <label className="form-field">
             Quantity
             <input
               type="number"
@@ -555,7 +556,7 @@ export function ReservationPanel({
                 )
               }
             />
-          </label>
+          </label>}
 
           {selectedTier && (
             <p className="estimated-total">
